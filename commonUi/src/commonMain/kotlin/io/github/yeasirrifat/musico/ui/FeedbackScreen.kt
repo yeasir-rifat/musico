@@ -279,7 +279,7 @@ private fun SentryLink(sent: Boolean, onClick: () -> Unit) {
             Text(
                 stringResource(Res.string.feedback_sentry_link),
                 style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = DesignColors.Accent),
-                modifier = Modifier.clip(RoundedCornerShape(DesignSpacing.Space4)).clickable(onClick = onClick).padding(DesignSpacing.Space8),
+                modifier = Modifier.clip(RoundedCornerShape(DesignSpacing.Space4)).bounceClickable(onClick = onClick).padding(DesignSpacing.Space8),
             )
         }
     }

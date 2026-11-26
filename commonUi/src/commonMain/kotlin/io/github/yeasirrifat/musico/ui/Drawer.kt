@@ -88,14 +88,15 @@ internal fun listedSections(showCatalogue: Boolean, guest: Boolean, showDonate: 
 /** Everything behind the open drawer is dimmed by this (light: the page stays readable). */
 internal val DrawerScrim = Color.Black.copy(alpha = 0.45f)
 
-private val DrawerBlack = Color.Black
-private val DrawerText = Color.White
-private val DrawerIcon = Color(0xFFE6E6E6)
-private val DrawerMuted = Color(0xFF9A9A9A)
-private val DrawerDivider = Color(0xFF1C1C1C)
-private val DrawerActiveText = Color(0xFFFF0000)
+// The drawer follows the active theme (light, dark or AMOLED) through DesignColors.
+private val DrawerBlack: Color @Composable get() = DesignColors.Surface
+private val DrawerText: Color @Composable get() = DesignColors.Ink
+private val DrawerIcon: Color @Composable get() = DesignColors.Ink
+private val DrawerMuted: Color @Composable get() = DesignColors.InkSecondary
+private val DrawerDivider: Color @Composable get() = DesignColors.Divider
+private val DrawerActiveText: Color @Composable get() = DesignColors.Accent
 
-/** The navigation drawer: pure-black AMOLED sheet, brand header, one evenly spaced list of sections. */
+/** The navigation drawer: themed sheet (light, dark or AMOLED), brand header, one evenly spaced list of sections. */
 @Composable
 fun AppDrawer(
     section: AppSection,
@@ -176,14 +177,14 @@ internal fun PremiumBadge() {
     Text(
         stringResource(Res.string.badge_premium),
         style = TextStyle(
-            fontSize = 9.sp,
+            fontSize = 10.sp,
             fontWeight = FontWeight.ExtraBold,
             letterSpacing = 0.54.sp,
             color = BrandGreenInk,
         ),
         modifier = Modifier
-            .background(BrandGreenBg, RoundedCornerShape(5.dp))
-            .border(1.dp, BrandGreenBorder, RoundedCornerShape(5.dp))
+            .background(BrandGreenBg, RoundedCornerShape(4.dp))
+            .border(1.dp, BrandGreenBorder, RoundedCornerShape(4.dp))
             .padding(horizontal = 6.dp, vertical = 2.dp),
     )
 }
@@ -306,8 +307,8 @@ private fun DrawerRow(
                 tint = if (brandIcon) Color.Unspecified else if (active) scheme.onPrimaryContainer else DesignColors.Ink,
             )
             val labelStyle = when {
-                active -> TextStyle(fontSize = 14.5.sp, fontWeight = FontWeight.ExtraBold, color = scheme.onPrimaryContainer)
-                else -> TextStyle(fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold, color = DesignColors.InkStrong)
+                active -> TextStyle(fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = scheme.onPrimaryContainer)
+                else -> TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = DesignColors.InkStrong)
             }
             Text(label, style = labelStyle, modifier = Modifier.weight(1f))
         }

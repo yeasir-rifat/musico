@@ -136,9 +136,10 @@ internal fun SortControl(
                     )
                 }
             }
-            DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            AppDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
                 labels.forEachIndexed { i, label ->
                     DropdownMenuItem(
+                        modifier = Modifier.menuHairline(i < labels.lastIndex),
                         text = { Text(stringResource(label)) },
                         leadingIcon = if (onArrange != null) {
                             null

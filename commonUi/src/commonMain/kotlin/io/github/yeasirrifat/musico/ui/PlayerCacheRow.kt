@@ -83,7 +83,7 @@ internal fun PlayerCacheRow(graph: AppGraph) {
         // Anchored to the value text — see ThemeRow.
         Box {
             Text(maxLabel(maxMb), style = TextStyle(fontSize = 13.sp, color = DesignColors.InkSecondary))
-            DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            AppDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
                 PlayerCacheSizesMb.forEach { mb ->
                     DropdownMenuItem(
                         text = { Text(maxLabel(mb)) },

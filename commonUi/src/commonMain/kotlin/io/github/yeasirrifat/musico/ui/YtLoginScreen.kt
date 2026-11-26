@@ -387,7 +387,7 @@ private fun BrowserHint(text: String, onDismiss: (() -> Unit)? = null) {
     ) {
         Text(
             text,
-            style = TextStyle(fontSize = 12.5.sp, color = MaterialTheme.colorScheme.onPrimaryContainer),
+            style = TextStyle(fontSize = 13.sp, color = MaterialTheme.colorScheme.onPrimaryContainer),
             modifier = Modifier.weight(1f).padding(vertical = DesignSpacing.Space8),
         )
         if (onDismiss != null) {
@@ -420,7 +420,7 @@ private fun LoginChrome(
             state.currentUrl?.takeIf { it.isNotBlank() }?.let { u ->
                 Text(
                     u,
-                    style = TextStyle(fontSize = 11.5.sp, color = DesignColors.InkFaint),
+                    style = TextStyle(fontSize = 12.sp, color = DesignColors.InkFaint),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -515,7 +515,7 @@ internal fun LoginPreface(onSignIn: () -> Unit) {
                         .fillMaxWidth()
                         .background(DesignColors.Accent, RoundedCornerShape(8.dp))
                         .focusRing(RoundedCornerShape(8.dp))
-                        .clickable(onClick = onSignIn)
+                        .bounceClickable(pressedScale = 0.98f, onClick = onSignIn)
                         .padding(vertical = 14.dp),
                     contentAlignment = Alignment.Center,
                 ) {

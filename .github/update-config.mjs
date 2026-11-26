@@ -4,8 +4,8 @@
 //
 //   node update-config.mjs <release dir> <owner/repo> <tag> <MusicoV4 checkout> [notes dir]
 //
-// The notes dir holds one update-dialog text per platform family: notes-android.txt, notes-macos.txt,
-// notes-windows.txt, notes-linux.txt (a missing file = no notes for that family).
+// The notes dir holds one update-dialog text per platform family: notes-android.txt
+// (a missing file = no notes for that family).
 //
 // Urls are the release's asset download links, live once the draft is published. Signatures use
 // bundle.signing.private.key (JS bundles) and update.private.key (installers) from the checkout's
@@ -92,22 +92,11 @@ const INSTALLERS = [
   { platform: 'android-arm64-v8a', file: 'android-arm64.apk', versionCode },
   { platform: 'android-x86', file: 'android-x86.apk', versionCode },
   { platform: 'android-x86_64', file: 'android-x86_64.apk', versionCode },
-  { platform: 'macos-arm64', file: 'macos-arm64.dmg', versionCode },
-  { platform: 'macos-x64', file: 'macos-intel.dmg', versionCode },
-  { platform: 'windows-x64', file: 'windows-x64-setup.exe', versionCode },
-  { platform: 'windows-arm64', file: 'windows-arm64-setup.exe', versionCode },
-  { platform: 'linux-x64', file: 'linux-x86_64.deb', versionCode },
-  { platform: 'linux-arm64', file: 'linux-arm64.deb', versionCode },
-  { platform: 'linux-x64-appimage', file: 'linux-x86_64.AppImage', versionCode },
-  { platform: 'linux-arm64-appimage', file: 'linux-arm64.AppImage', versionCode },
 ]
 
 // The oldest build per platform that can install a new one in place; older builds get the release
-// page instead. A self-update swaps the app under the running JVM (the .app on macOS, /opt via apt on
-// Linux), which then spawns through the new bundle's jspawnhelper; that refuses a different JDK.
-// Desktop builds before 18 launch that way (18 is the first with the FORK launch), so none of them
-// survives a runtime change.
-const MIN_VERSION = { 'macos-arm64': 18, 'macos-x64': 18, 'linux-x64': 18, 'linux-arm64': 18 }
+// page instead. None needs it today.
+const MIN_VERSION = {}
 const releasePage = `https://github.com/${repo}/releases/tag/${tag}`
 
 const releases = {}

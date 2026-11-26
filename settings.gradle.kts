@@ -19,7 +19,6 @@ rootProject.name = "MusicoV4"
 
 include(":commonUi")
 include(":image-loader")
-include(":desktopApp")
 include(":androidApp")
 include(":kmpCommon")
 include(":projectCommon")

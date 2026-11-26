@@ -316,7 +316,7 @@ private fun Segment(icon: ImageVector, label: String, selected: Boolean, modifie
     Row(
         modifier
             .height(40.dp)
-            .clip(RoundedCornerShape(9.dp))
+            .clip(RoundedCornerShape(8.dp))
             .background(if (selected) DesignColors.Surface else Color.Transparent)
             .selectable(selected = selected, role = Role.Tab, onClick = onClick),
         horizontalArrangement = Arrangement.spacedBy(DesignSpacing.Space8, Alignment.CenterHorizontally),
@@ -470,10 +470,9 @@ internal fun AudioOption.detail(): String = when (format) {
 private fun DropdownOptionRow(icon: ImageVector, title: String, value: String, choices: List<Choice>) {
     var open by remember { mutableStateOf(false) }
     OptionRow(icon, title, value, onClick = { open = true }) {
-        DropdownMenu(
+        AppDropdownMenu(
             expanded = open,
             onDismissRequest = { open = false },
-            containerColor = DesignColors.Surface,
         ) { ChoiceMenuItems(choices) { open = false } }
     }
 }

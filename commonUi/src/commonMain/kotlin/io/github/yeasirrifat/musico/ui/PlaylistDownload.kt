@@ -248,7 +248,7 @@ private fun LoadedHeader(
                 IconButton(onClick = { menuOpen = true }, modifier = Modifier.a11yActionLabel(stringResource(Res.string.cd_more))) {
                     Icon(Icons.Default.MoreVert, null, tint = DesignColors.InkSoft)
                 }
-                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, containerColor = DesignColors.Surface) {
+                AppDropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                     val pickable = videos.filter { !it.live }
                     fun pick(label: String, apply: () -> Unit) = Choice(label, selected = false, pick = apply)
                     ChoiceMenuItems(
@@ -303,7 +303,7 @@ private fun OptionsCard(
             OutlinedButton(
                 onClick = onPickLocation,
                 modifier = Modifier.weight(1f).height(36.dp),
-                shape = RoundedCornerShape(9.dp),
+                shape = RoundedCornerShape(8.dp),
                 border = androidx.compose.foundation.BorderStroke(1.dp, DesignColors.Outline),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = DesignSpacing.Space8),
             ) {
@@ -407,10 +407,10 @@ private fun VideoCheckRow(
             colors = CheckboxDefaults.colors(checkedColor = DesignColors.Accent),
         )
         Box(
-            Modifier.size(width = 96.dp, height = 54.dp).clip(RoundedCornerShape(6.dp)).a11ySilent(),
+            Modifier.size(width = 96.dp, height = 54.dp).clip(RoundedCornerShape(8.dp)).a11ySilent(),
             contentAlignment = Alignment.Center,
         ) {
-            ThumbImage(video.thumbs, RoundedCornerShape(6.dp)) { ThumbPlaceholder(Icons.Outlined.Image, 20.dp) }
+            ThumbImage(video.thumbs, RoundedCornerShape(8.dp)) { ThumbPlaceholder(Icons.Outlined.Image, 20.dp) }
             Badges(video, Modifier.align(Alignment.BottomEnd).padding(DesignSpacing.Space2), textSize = 10, iconSize = 12.dp)
             if (downloaded) AvailableOfflineMark(Modifier.align(Alignment.TopStart))
         }

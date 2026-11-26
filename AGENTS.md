@@ -6,7 +6,7 @@ Machine-local dev notes are imported when present: @~/.agents/AGENTS.md
 
 ## Project Overview
 
-Musico is a complete rewrite of `MusicoLegacy` (the previous Musico Android app) on new tech stacks: Kotlin Multiplatform + Compose Multiplatform, targeting Android, desktop JVM, and iOS. The legacy sources are not published; if you have a copy it sits at `MusicoLegacy/` (gitignored) for reference.
+Musico is a complete rewrite of `MusicoLegacy` (the previous Musico Android app) on new tech stacks: Kotlin Multiplatform + Compose Multiplatform, targeting Android and iOS. The legacy sources are not published; if you have a copy it sits at `MusicoLegacy/` (gitignored) for reference.
 
 ## Modules
 
@@ -19,7 +19,7 @@ Each module has a one-line summary here; deeper detail lives in the module's own
 - **`:projectCommon`** — app-wide helpers grouped by package (`projectcommon.json` readers, `projectcommon.error` error codes, `projectcommon.log` telemetry plumbing); app logic lives here, never in the publishable `kmp*` libraries. → [`projectCommon/README.md`](projectCommon/README.md)
 - **`:kmpFfmpeg`** — KMP wrapper over ffmpeg for metadata extraction / (future) transcoding. No-op on iOS (no ffmpeg there).
 - **`:media-store`** — a media-metadata database (buckets / media items / playlists) on SQLite via SQLDelight; CRUD, queries, and reactive flows. Playlist membership is content-addressed (a `code` derived from `youtubeVid` or `fileSize`+duration), not row-FK'd. No scanning.
-- **`:media-scanner`** — walks a document tree and reconciles it into `:media-store`, extracting metadata via `:kmpFfmpeg`. Storage-agnostic via a SAF-shaped `DocumentsProvider` (Android SAF, desktop okio filesystem, iOS no-op). Concurrent and cancelable.
+- **`:media-scanner`** — walks a document tree and reconciles it into `:media-store`, extracting metadata via `:kmpFfmpeg`. Storage-agnostic via a SAF-shaped `DocumentsProvider` (Android SAF, iOS no-op). Concurrent and cancelable.
 - **`:engine-js`** — scrape `engine.js` (remotely replaceable) and MSE `player.js` (plus `engine-test.js` = both + fixtures): TypeScript → esbuild → Closure ADVANCED. → [`engine-js/README.md`](engine-js/README.md)
 - **`:dynamic-engine`** — the engine host: `DynamicEngine` + `DynamicEngineManager` (remote-update) and `DynamicEnginePlayer` (JS MSE stubs → C `:mse`); host protocols http/cookies/cache/settings. → [`dynamic-engine/README.md`](dynamic-engine/README.md), protocol spec [`quickjs/HOST_PROTOCOLS.md`](quickjs/HOST_PROTOCOLS.md)
 - **`:quickjs`** — our own QuickJS binding (vendored Bellard QuickJS, V8-shaped toString/stack/eval(TrustedScript)): a duplex flow-controlled pipe transport (JNI on jvm/android, cinterop on Apple/linux) under a multiplexed `Pipe` layer in commonMain (`QuickJsRuntime`), streaming native JSON, bytecode precompile; ships NO JS (the `:engine-js` bundle is evaled once at create). → [`quickjs/README.md`](quickjs/README.md)
@@ -29,8 +29,6 @@ Each module has a one-line summary here; deeper detail lives in the module's own
 - **`:download`** — the offline Download Manager: task queue + store over `:media-store`, SABR downloads via `:yt-media`, ffmpeg mux via `:kmpFfmpeg` (audio-only stays raw m4a, no ffmpeg).
 - **`:image-loader`** — our own simple Compose image loader: everything is a fetcher (network on DiskLruCache, file, custom schemes), view-size scaled decode, memory LRU + optional scaled disk cache, LIFO concurrency gate, `AsyncImage`. → [`image-loader/README.md`](image-loader/README.md)
 - **`:commonUi`** — the shared Compose Multiplatform app UI (drawer nav, Discover feed/search, Library, mini-player + Now Playing, settings) over `AppGraph`; localized into every `values-*` locale via compose-resources — NEVER hardcode UI text; a new string goes into ALL locales. → [`commonUi/README.md`](commonUi/README.md)
-- **`:desktopApp`** — the JVM desktop shell (`./gradlew :desktopApp:run`): MSE YouTube + ffmpeg local engines, file-backed media store + scanner. Development and review only (the shared UI without a phone or emulator); the shipped desktop app is the Rust one below. → [`desktopApp/README.md`](desktopApp/README.md)
-- **`desktopRust/`** *(Cargo workspace, not a Gradle module)* — the shipped desktop app, in Rust: built by the release workflow from this checkout (C sources, engine bundles, strings, icons, the version line) and installed by the JVM app's updater over its own install. → [`desktopRust/README.md`](desktopRust/README.md), rules in [`desktopRust/AGENTS.md`](desktopRust/AGENTS.md)
 - **`:androidApp`** — the Android product shell (plain AGP 9 application module) booting the shared `App` over ExoPlayer + MSE YouTube (WebView is login + cookie store); its `res/values-*` strings follow the same every-locale rule as `:commonUi`. → [`androidApp/README.md`](androidApp/README.md)
 - **`iosApp`** *(not a Gradle module — the Xcode shell)* — the iOS product shell: SwiftUI `@main` hosting the same shared Compose `App` from the `:commonUi` framework, over AVFoundation local + MSE YouTube engines. → [`iosApp/README.md`](iosApp/README.md)
 - **`:log-store`** — the app log: one SQLite table (`logs.db`) every layer writes through `DbLogger`, read by the feedback export and by the lines an error event takes to Sentry. → [`log-store/README.md`](log-store/README.md)
@@ -64,9 +62,6 @@ When the user asks **why** / **what** / **how** / **wtf is** (explain a path, a 
 - Before finishing such an edit, walk the checklist in [`engine-js/README.md`](engine-js/README.md) § "Backward compatibility checklist" and state the compat verdict in the commit message (`compat: additive` / `compat: guarded by versions.app >= N` / `compat: BREAKING — <why it's acceptable>`).
 - Never rename or remove a wire field, command, or native in one step; add the new one and keep the old one until every app version using it is below the support floor.
 - **Bump the bundle revision with every fix or feature in it**, in the same commit, without being asked: `Versions.engineJsVersion` for engine.js, `Versions.playerJsVersion` for player.js (`buildSrc/.../Dependencies.kt`); shared code (`transport.ts`, `protocol/`) bumps both.
-
-### Rust app mirrors Kotlin
-`desktopRust/` follows the Kotlin implementation's design, not only its visible result: the same state, the same names for it, the same semantics (Kotlin's `playWhenReadyIntent` is a `play_when_ready` intent in Rust, not a one-shot flag that happens to work). Read the Kotlin code before porting and say what it does; never infer the JVM app's behavior. **Any deliberate difference needs the user's confirmation first.**
 
 ### Coroutines
 - **Suspend functions must be safe to call from the main thread.** Use `withContext(Dispatchers.IO)` for I/O or `withContext(Dispatchers.Default)` for CPU-bound work.
@@ -107,9 +102,7 @@ Never leave a working tree of mixed experiments uncommitted: later we cannot
 tell what used to work, what broke it, or why (engine-js vs native MSE vs player vs UI).
 
 - **One branch per feature or fix area**, cut from `master` and merged back with `git merge --no-ff`, so each change lands as a single merge commit — the one link its changelog line points to. Related work shares one branch (all of a topic's fixes and follow-ups, e.g. every local-thumbnail fix, as commits on one branch) — never a branch per small commit or stacked branch chains. Never batch unrelated work on one branch; a follow-up to an already-merged feature gets its own branch.
-- **Worktrees for desktop work:** create them with `tools/dev-worktree.sh new <branch>`, or run `tools/dev-worktree.sh setup` inside one a harness made. It links the gitignored build inputs and gives the checkout its own copy of `~/.musico` (`tools/dev-data.sh`), so dev builds of several branches run side by side; `tools/dev-worktree.sh remove` deletes both again.
 - Message: what changed and why, not a diary of tool calls.
-- **Every commit message carries one `Rust:` line** — `Rust: ported` (its desktopRust/ side is in this commit or this branch) or `Rust: n/a. <why it does not apply>`. There is no todo: port it in the same branch. The commit-msg hook (`.githooks/commit-msg`) rejects anything else; merge commits are exempt.
 - Do not mix unrelated work (engine-js vs `:mse` host vs player vs UI) in one commit.
 - Do not `git push` unless the user asks.
 - Do not commit secrets or session dumps (`log*.txt`, cookies, captured `base.js`, mitm traffic).
@@ -119,22 +112,13 @@ tell what used to work, what broke it, or why (engine-js vs native MSE vs player
 
 ### Release flow
 On the current working branch:
-1. Bump `musico.versionName` and `musico.versionCode` +1 in `gradle.properties` — the one version for Android, desktop (the Rust app reports it too) and iOS.
-2. In `CHANGELOG.md`, rename `## Unreleased` to the version. It covers the desktop app in `desktopRust/` too. Sections go NEW, FIXED, IMPROVED. Each entry is one short user-readable line saying what is new or what was fixed — never why it broke or how it was fixed (advanced readers follow the link) — followed by its link: the branch's merge commit, plus single commits only for work that didn't come through its own branch.
-3. In `error-codes.txt` and `desktopRust/error-codes.txt`, flip shipped `-` rows to `D`.
-4. Tag the commit: `hotfix-v<version>` for a hotfix, `release-v<version>` for a release, `prerelease-v<version>` for a test build (same full artifact set in a draft GitHub prerelease, no CHANGELOG section, Sentry environment `beta`; steps 1–3 don't apply). The tag message is the update dialog's release notes, **per platform**: each platform's lines go under its `[android]` / `[macos]` / `[windows]` / `[linux]` header (repeat a line under each header it applies to); a message without headers goes to every platform, and an unknown header fails the release job. Each platform's notes: at most 7 lines of ≤40 chars (the dialog cuts off the rest), no title (the dialog shows the version); when there is more, the last line says so and points to the full changelog:
+1. Bump `musico.versionName` and `musico.versionCode` +1 in `gradle.properties` — the one version for Android and iOS.
+2. In `CHANGELOG.md`, rename `## Unreleased` to the version. Sections go NEW, FIXED, IMPROVED. Each entry is one short user-readable line saying what is new or what was fixed — never why it broke or how it was fixed (advanced readers follow the link) — followed by its link: the branch's merge commit, plus single commits only for work that didn't come through its own branch.
+3. In `error-codes.txt`, flip shipped `-` rows to `D`.
+4. Tag the commit: `hotfix-v<version>` for a hotfix, `release-v<version>` for a release, `prerelease-v<version>` for a test build (same full artifact set in a draft GitHub prerelease, no CHANGELOG section, Sentry environment `beta`; steps 1–3 don't apply). The tag message is the update dialog's release notes, **per platform**: each platform's lines go under its `[android]` header; a message without headers goes to every platform, and an unknown header fails the release job. Each platform's notes: at most 7 lines of ≤40 chars (the dialog cuts off the rest), no title (the dialog shows the version); when there is more, the last line says so and points to the full changelog:
    ```
    git tag -a release-v4.0.6 -m "[android]
    Fix: crash on picture-in-picture
-   Fix: downloads with long titles
-   And more, see the full changelog
-   [macos]
-   Fix: downloads with long titles
-   And more, see the full changelog
-   [windows]
-   Fix: downloads with long titles
-   And more, see the full changelog
-   [linux]
    Fix: downloads with long titles
    And more, see the full changelog"
    ```

@@ -17,14 +17,9 @@ tools
 # The dev setup scripts are shared; the rest of the root tools/ stays private.
 !/tools/
 /tools/*
-!/tools/dev-data.sh
-!/tools/dev-worktree.sh
 !/tools/fetch-fonts.sh
 test-cache
 musico-android
-# desktopRust ships its packaging scripts and vendored docs; the rules above are for private root folders.
-!/desktopRust/tools/
-!/desktopRust/vendor/gpui-pre/docs/
 
 # test-server (local HTTPS test server) - generated/machine-specific artifacts
 kmpHttp/test-server/node_modules/
@@ -63,9 +58,6 @@ secrets.properties
 
 # Build-staged app assets (copied by gradle from engine-js/commonUi outputs)
 androidApp/src/main/assets/
-
-# release signing scratch (never commit a signed manifest or key material)
-desktopApp/build/update/
 
 # captured YouTube player (debug patch; never commit)
 engine-js/src/logic/player/orig/base.patched.raw.js

@@ -1,6 +1,13 @@
 package io.github.yeasirrifat.musico.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -320,6 +327,11 @@ fun MiniPlayer(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .swipeToSkip(
+                    onNext = { coordinator.player.skipNext() },
+                    onPrevious = { coordinator.player.skipPrev() },
+                    enabled = platformUsesTouch && !desktopLayoutHole,
+                )
                 .clickable(onClick = onExpand),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -337,7 +349,7 @@ fun MiniPlayer(
                     Column(Modifier.weight(1f)) {
                         Text(
                             item.displayTitle,
-                            style = TextStyle(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = DesignColors.Ink),
+                            style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = DesignColors.Ink),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -663,6 +675,7 @@ private fun FullscreenVideo(graph: AppGraph, coordinator: PlaybackCoordinator, o
                     val target = if (zoom.value >= 1f + (fillZoom - 1f) / 2f) fillZoom else 1f
                     zoomScope.launch { zoom.animateTo(target) }
                 },
+                onDoubleTapSeek = { forward -> if (forward) coordinator.player.fastForward() else coordinator.player.rewind() },
             ) {
                 FullscreenVideoControls(
                     coordinator, status, progress, current,
@@ -700,6 +713,8 @@ private fun PortraitNowPlaying(
     val queue by player.queue.collectAsStateWithLifecycle()
     val sleepMs by player.sleepTimerMs.collectAsStateWithLifecycle()
     val current = queue.currentItem
+    // Audio-only on a phone-shaped window: a big square cover replaces the 16:9 video area.
+    val audioOnly = showsAudioOnly(player) && videoHeight == null
 
     // Everything under the video scrolls as one list; once the meta/seek/transport block (item 0)
     // scrolls away, those controls re-appear overlaid on the video and the queue header pins.
@@ -709,8 +724,8 @@ private fun PortraitNowPlaying(
     }
     // Do not onDispose armed=false here: Compose disposes Portrait after Landscape
     // has set armed=true, which left clicks ignored (poke requires armed).
-    LaunchedEffect(listState) {
-        snapshotFlow { inlineControlsOffscreen(listState) || inlineControlsClipped(listState) }.collect { off ->
+    LaunchedEffect(listState, audioOnly) {
+        snapshotFlow { !audioOnly && (inlineControlsOffscreen(listState) || inlineControlsClipped(listState)) }.collect { off ->
             val becameArmed = off && !VideoOverlayNative.armed
             VideoOverlayNative.armed = off
             // Only when item 0 first leaves the viewport — not on later queue scrolls.
@@ -732,7 +747,7 @@ private fun PortraitNowPlaying(
 
         // Video surface — the shell's shared container; each engine shows/hides its own picture.
         // Black: HW overlay letterbox is transparent, so this fill is the bars.
-        Box(
+        if (!audioOnly) Box(
             Modifier.fillMaxWidth()
                 .then(if (videoHeight != null) Modifier.height(videoHeight) else Modifier.aspectRatio(16f / 9f))
                 .then(if (desktopLayoutHole) Modifier else Modifier.background(Color.Black)),
@@ -782,18 +797,38 @@ private fun PortraitNowPlaying(
             overscrollEffect = null,
         ) {
             item {
+                Box(Modifier.fillMaxWidth()) {
+                if (audioOnly) AmbientArtBackdrop(current?.displayThumbnailUrl)
                 Column(Modifier.fillMaxWidth()) {
+                    if (audioOnly) {
+                        SquareAlbumArt(
+                            current?.displayThumbnailUrl,
+                            playing = status.showsPause(),
+                            onNext = { player.skipNext() },
+                            onPrevious = { player.skipPrev() },
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
+                    }
                     Column(
                         Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 4.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
+                        horizontalAlignment = if (audioOnly) Alignment.Start else Alignment.CenterHorizontally,
                     ) {
-                        Text(
-                            current?.displayTitle.orEmpty(),
-                            style = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Bold, color = DesignColors.InkStrong),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            textAlign = TextAlign.Center,
-                        )
+                        // The title slides up and fades in on every track change, as in YouTube Music.
+                        AnimatedContent(
+                            targetState = current?.displayTitle.orEmpty(),
+                            transitionSpec = {
+                                (fadeIn(tween(240)) + slideInVertically(tween(240)) { it / 3 }) togetherWith fadeOut(tween(120))
+                            },
+                            label = "nowPlayingTitle",
+                        ) { title ->
+                            Text(
+                                title,
+                                style = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = DesignColors.InkStrong),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = if (audioOnly) TextAlign.Start else TextAlign.Center,
+                            )
+                        }
                         ArtistLine(
                             current,
                             status,
@@ -803,6 +838,7 @@ private fun PortraitNowPlaying(
                     }
                     SeekBar(player, progress)
                     TransportRow(coordinator, status.showsPause())
+                }
                 }
             }
             stickyHeader {
@@ -874,6 +910,7 @@ private fun LandscapeNowPlaying(
                             if (splitPinch > 1.15f) onFullscreen()
                             splitPinch = 1f
                         },
+                        onDoubleTapSeek = { forward -> if (forward) coordinator.player.fastForward() else coordinator.player.rewind() },
                     ) {
                         VideoOverlayControls(coordinator, status, progress, current, onToggleFullscreen = onFullscreen)
                     }
@@ -1004,8 +1041,11 @@ private fun BoxScope.AutoHidingOverlay(
     onPinch: ((Float) -> Unit)? = null,
     /** All fingers up after a pinch. */
     onPinchEnd: (() -> Unit)? = null,
+    /** Double-tap on the left/right half of the video: true seeks forward. Null = taps only toggle the controls. */
+    onDoubleTapSeek: ((forward: Boolean) -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
+    val seekPulse = onDoubleTapSeek?.let { rememberSeekPulse(it) }
     val armed = VideoOverlayNative.armed
     val visible = VideoOverlayNative.visible
     val show = armed && visible
@@ -1016,9 +1056,13 @@ private fun BoxScope.AutoHidingOverlay(
         Box(
             Modifier
                 .matchParentSize()
-                .pointerInput(Unit) {
-                    detectTapGestures { VideoOverlayNative.poke() }
-                }
+                .then(
+                    if (seekPulse != null) {
+                        Modifier.doubleTapSeek(seekPulse) { VideoOverlayNative.poke() }
+                    } else {
+                        Modifier.pointerInput(Unit) { detectTapGestures { VideoOverlayNative.poke() } }
+                    },
+                )
                 .then(
                     if (pinchable) {
                         Modifier.pointerInput(Unit) {
@@ -1047,7 +1091,10 @@ private fun BoxScope.AutoHidingOverlay(
     }
     // Focus inside does not hold the controls: every key restarts the hide timer, and once they hide the
     // FocusCatcher keeps focus in Now Playing until the next key brings them back.
-    if (show) {
+    if (seekPulse != null && armed) {
+        Box(Modifier.fillMaxSize()) { SeekPulseOverlay(seekPulse) }
+    }
+    AnimatedVisibility(visible = show, enter = fadeIn(tween(160)), exit = fadeOut(tween(220))) {
         Box(Modifier.fillMaxSize(), content = content)
     }
 }
@@ -1215,7 +1262,17 @@ private fun BoxScope.VideoOverlayChrome(
     isFullscreen: Boolean,
 ) {
     val scale = LocalVideoOverlayScale.current
-    Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.24f)))
+    // YouTube-style scrims: a soft top and bottom gradient keep the title and controls legible on any frame.
+    Box(
+        Modifier.matchParentSize().background(
+            androidx.compose.ui.graphics.Brush.verticalGradient(
+                0f to Color.Black.copy(alpha = 0.62f),
+                0.38f to Color.Black.copy(alpha = 0.16f),
+                0.60f to Color.Black.copy(alpha = 0.16f),
+                1f to Color.Black.copy(alpha = 0.72f),
+            ),
+        ),
+    )
 
     Column(
         Modifier.align(Alignment.TopStart)
@@ -1224,7 +1281,7 @@ private fun BoxScope.VideoOverlayChrome(
     ) {
         Text(
             current?.displayTitle.orEmpty(),
-            style = TextStyle(fontSize = 13.5.sp * scale, fontWeight = FontWeight.Bold, color = Color.White),
+            style = TextStyle(fontSize = 14.sp * scale, fontWeight = FontWeight.Bold, color = Color.White),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -1263,7 +1320,7 @@ private fun RotationMenuButton(rotation: VideoRotation, onSelect: (VideoRotation
             tint = OverlayInk,
             onClick = { menuOpen = true },
         )
-        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+        AppDropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
             listOf(VideoRotation.Landscape, VideoRotation.Portrait, VideoRotation.Free).forEach { option ->
                 val selected = option == rotation
                 DropdownMenuItem(
@@ -1456,7 +1513,7 @@ private fun CaptionToggle(
             onClick = { open = true },
         )
         if (open) {
-            DropdownMenu(expanded = true, onDismissRequest = { open = false }) {
+            AppDropdownMenu(expanded = true, onDismissRequest = { open = false }) {
                 val off = !config.captionVisible
                 DropdownMenuItem(
                     text = { Text(stringResource(Res.string.captions_off)) },
@@ -1489,7 +1546,7 @@ private fun CaptionToggle(
         }
         // ~150 languages: a lazy list, so opening it does not compose every row.
         if (translateOpen) {
-            DropdownMenu(expanded = true, onDismissRequest = { translateOpen = false }) {
+            AppDropdownMenu(expanded = true, onDismissRequest = { translateOpen = false }) {
                 val recent = translations.inRecentCaptionLanguages(recentLanguages) { it.languageCode }
                 LazyColumn(Modifier.size(width = 240.dp, height = 360.dp)) {
                     if (recent.isNotEmpty()) {
@@ -1606,7 +1663,7 @@ private fun BoxScope.PlaybackErrorText(
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
+                            .clip(RoundedCornerShape(8.dp))
                             .clickable(onClick = onClick)
                             .padding(horizontal = 8.dp, vertical = 4.dp),
                     )
@@ -1763,8 +1820,8 @@ internal fun QualityChip(
             label,
             style = TextStyle(fontSize = 11.sp * scale, fontWeight = FontWeight.Bold, color = ink),
             modifier = Modifier
-                .clip(RoundedCornerShape(6.dp))
-                .border(1.dp, outline, RoundedCornerShape(6.dp))
+                .clip(RoundedCornerShape(8.dp))
+                .border(1.dp, outline, RoundedCornerShape(8.dp))
                 .clickable { open = true }
                 .a11yActionLabel("$qualityDescription, $label")
                 .clearAndSetSemantics { role = Role.DropdownList }
@@ -1805,7 +1862,7 @@ private fun QualityMenu(
     onSelect: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+    AppDropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
         options.forEach { (id, text) ->
             val selected = id == selectedId
             DropdownMenuItem(
@@ -1930,9 +1987,11 @@ private fun MoreMenuItem(
     text: String,
     value: String? = null,
     submenu: Boolean = false,
+    divider: Boolean = true,
     onClick: () -> Unit,
 ) {
     DropdownMenuItem(
+        modifier = Modifier.menuHairline(divider),
         text = { Text(text, maxLines = 2, overflow = TextOverflow.Ellipsis) },
         leadingIcon = { Icon(icon, contentDescription = null, Modifier.size(20.dp), tint = DesignColors.InkMuted) },
         trailingIcon = if (value == null && !submenu) {
@@ -1994,7 +2053,7 @@ private fun PlayerMoreMenu(coordinator: PlaybackCoordinator) {
 
     Box {
         ActionIcon(Icons.Default.MoreVert, stringResource(Res.string.cd_more), onClick = { open = true })
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.width(MoreMenuWidth)) {
+        AppDropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.width(MoreMenuWidth)) {
             if (video != null) {
                 MoreMenuItem(Icons.Outlined.Info, stringResource(Res.string.menu_details_comments)) {
                     detailsOpen = true
@@ -2029,7 +2088,6 @@ private fun PlayerMoreMenu(coordinator: PlaybackCoordinator) {
                     open = false
                 }
             }
-            if (ytPlaylists != null || current != null) MoreMenuDivider()
             MoreMenuItem(
                 Icons.Outlined.Speed,
                 stringResource(Res.string.menu_speed_pitch),
@@ -2057,14 +2115,13 @@ private fun PlayerMoreMenu(coordinator: PlaybackCoordinator) {
                     open = false
                 }
             }
-            MoreMenuDivider()
-            MoreMenuItem(Icons.Outlined.Refresh, stringResource(Res.string.menu_reload_player)) {
+            MoreMenuItem(Icons.Outlined.Refresh, stringResource(Res.string.menu_reload_player), divider = false) {
                 player.reload()
                 open = false
             }
         }
-        DropdownMenu(expanded = tracksOpen, onDismissRequest = { tracksOpen = false }, modifier = Modifier.width(MoreMenuWidth)) {
-            audioTracks.tracks.forEach { track ->
+        AppDropdownMenu(expanded = tracksOpen, onDismissRequest = { tracksOpen = false }, modifier = Modifier.width(MoreMenuWidth)) {
+            audioTracks.tracks.forEachIndexed { index, track ->
                 val selected = track.id == audioTracks.selectedId
                 DropdownMenuItem(
                     text = {
@@ -2076,7 +2133,7 @@ private fun PlayerMoreMenu(coordinator: PlaybackCoordinator) {
                     },
                     trailingIcon = selectedCheck(selected),
                     onClick = { player.selectAudioTrack(track.id); tracksOpen = false },
-                    modifier = Modifier.menuChoice(selected),
+                    modifier = Modifier.menuChoice(selected).menuHairline(index < audioTracks.tracks.lastIndex),
                 )
             }
         }
@@ -2258,10 +2315,15 @@ private fun TransportButtons(
             tint = iconTint,
             onClick = { player.skipPrev() },
         )
+        val playSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
         Box(
-            Modifier.size(circle).clip(CircleShape).background(playBackground)
+            Modifier.size(circle).pressScale(playSource, 0.9f).clip(CircleShape).background(playBackground)
                 .then(LocalOverlayEntryFocus.current?.let { Modifier.focusRequester(it) } ?: Modifier)
-                .clickable(role = Role.Button) { player.togglePlay() }
+                .clickable(
+                    interactionSource = playSource,
+                    indication = androidx.compose.foundation.LocalIndication.current,
+                    role = Role.Button,
+                ) { player.togglePlay() }
                 .a11yActionLabel(stringResource(if (playing) Res.string.cd_pause else Res.string.cd_play)),
             contentAlignment = Alignment.Center,
         ) {
@@ -2522,10 +2584,10 @@ private fun QueueRowContent(
             tint = if (current) DesignColors.Accent else DesignColors.Outline,
         )
         Box(
-            Modifier.size(if (large) 60.dp else 48.dp).clip(RoundedCornerShape(6.dp)).a11ySilent(),
+            Modifier.size(if (large) 60.dp else 48.dp).clip(RoundedCornerShape(8.dp)).a11ySilent(),
             contentAlignment = Alignment.Center,
         ) {
-            ArtImage(item.displayThumbnailUrl, RoundedCornerShape(6.dp)) {
+            ArtImage(item.displayThumbnailUrl, RoundedCornerShape(8.dp)) {
                 ThumbPlaceholder(Icons.Outlined.Image, 18.dp)
             }
             if (offline) AvailableOfflineMark(Modifier.align(Alignment.TopStart))

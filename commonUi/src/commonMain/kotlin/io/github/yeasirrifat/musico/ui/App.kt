@@ -1455,7 +1455,7 @@ internal fun DiscoverTabRow(
                                 val x = if (rtl && parent != null) parent.size.width - center else center
                                 bounds[t] = with(density) { x.toDp() to c.size.width.toDp() }
                             }
-                            .then(if (inline) Modifier.clip(RoundedCornerShape(10.dp)) else Modifier)
+                            .then(if (inline) Modifier.clip(RoundedCornerShape(12.dp)) else Modifier)
                             .then(if (active) Modifier.focusRequester(activeTabFocus) else Modifier)
                             .a11yActionLabel(label)
                             .semantics {
@@ -1489,7 +1489,7 @@ internal fun DiscoverTabRow(
                     .offset(x = center - indicatorWidth / 2)
                     .width(indicatorWidth)
                     .height(2.dp)
-                    .background(DesignColors.Accent, RoundedCornerShape(2.dp)),
+                    .background(DesignColors.Accent, RoundedCornerShape(4.dp)),
             )
         }
     }

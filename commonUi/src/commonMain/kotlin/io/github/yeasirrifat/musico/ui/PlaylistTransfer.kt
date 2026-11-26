@@ -541,7 +541,7 @@ private fun RestoreModeRow(
         RadioButton(selected = selected, onClick = null, enabled = enabled, colors = RadioButtonDefaults.colors(selectedColor = accent))
         Column(Modifier.weight(1f).padding(top = DesignSpacing.Space2)) {
             Text(title, style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Medium, color = if (selected) accent else DesignColors.Ink))
-            Text(description, style = TextStyle(fontSize = 12.5.sp, color = DesignColors.InkSecondary))
+            Text(description, style = TextStyle(fontSize = 13.sp, color = DesignColors.InkSecondary))
         }
     }
 }

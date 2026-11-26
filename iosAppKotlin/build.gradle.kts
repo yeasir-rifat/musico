@@ -31,7 +31,7 @@ val generateIosBuildConfig by tasks.registering {
 }
 
 /**
- * The iOS product shell over :commonUi — the composition-root peer of :androidApp / :desktopApp.
+ * The iOS product shell over :commonUi — the composition-root peer of :androidApp.
  * Builds the AppGraph (engine manager, player facade, cookie jar, settings) and produces the
  * `MusicoApp` framework the Xcode project embeds; `MainViewController()` is the Swift entry point.
  */

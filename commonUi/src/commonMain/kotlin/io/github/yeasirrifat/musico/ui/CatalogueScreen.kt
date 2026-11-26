@@ -233,7 +233,7 @@ private fun CatalogueList() {
                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
             ) {
                 ActionIcon(Icons.Default.MoreVert, "more") {}
-                ActionIcon(Icons.Default.PlayArrow, "play", iconSize = 26.dp, hitSize = 36.dp) {}
+                ActionIcon(Icons.Default.PlayArrow, "play", iconSize = 26.dp, hitSize = 40.dp) {}
                 ActionIcon(painterResource(Res.drawable.ic_sleep_timer), "sleep", tint = DesignColors.Accent) {}
                 ActionIcon(Icons.Default.SkipNext, "next", enabled = false, tint = DesignColors.InkFaint) {}
             }
@@ -249,7 +249,7 @@ private fun CatalogueList() {
                     Box(
                         Modifier
                             .size(width = 92.dp, height = 52.dp)
-                            .background(DesignColors.Placeholder, RoundedCornerShape(10.dp)),
+                            .background(DesignColors.Placeholder, RoundedCornerShape(12.dp)),
                     ) {
                         Badges(
                             item,
@@ -416,7 +416,7 @@ private fun RadiusBox(value: Int, label: String) {
         )
         Text(
             if (value == PILL_RADIUS) "pill · $label" else "$value · $label",
-            style = TextStyle(fontSize = 9.sp, fontFamily = FontFamily.Monospace, color = DesignColors.InkSoft),
+            style = TextStyle(fontSize = 10.sp, fontFamily = FontFamily.Monospace, color = DesignColors.InkSoft),
             modifier = Modifier.padding(top = 3.dp),
             maxLines = 1,
         )
@@ -512,12 +512,12 @@ private fun ColorSwatch(name: String, color: Color) {
         Box(
             Modifier
                 .size(width = 64.dp, height = 40.dp)
-                .background(color, RoundedCornerShape(6.dp))
-                .border(1.dp, DesignColors.Divider, RoundedCornerShape(6.dp)),
+                .background(color, RoundedCornerShape(8.dp))
+                .border(1.dp, DesignColors.Divider, RoundedCornerShape(8.dp)),
         )
         Text(
             name,
-            style = TextStyle(fontSize = 9.sp, fontFamily = FontFamily.Monospace, color = DesignColors.InkSoft),
+            style = TextStyle(fontSize = 10.sp, fontFamily = FontFamily.Monospace, color = DesignColors.InkSoft),
             modifier = Modifier.padding(top = 3.dp).width(64.dp),
             maxLines = 1,
         )
@@ -611,7 +611,7 @@ private val typeRoles: List<Pair<String, TextStyle>> @Composable get() = listOf(
     "Caption — list subtitle · 11.5 InkSecondary (ListSubStyle)" to ListSubStyle,
     "Caption — grid subtitle · 11 InkSecondary (GridSubStyle)" to GridSubStyle,
     "Label — chip · 12.5 Medium" to
-        TextStyle(fontSize = 12.5.sp, fontWeight = FontWeight.Medium, color = DesignColors.Ink),
+        TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium, color = DesignColors.Ink),
     "Mono — dev chrome · 11 Bold Monospace" to
         TextStyle(fontSize = 11.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, color = DesignColors.InkSecondary),
 )

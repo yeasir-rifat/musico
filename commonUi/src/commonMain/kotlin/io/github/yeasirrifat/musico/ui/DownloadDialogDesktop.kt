@@ -144,8 +144,8 @@ private fun LeftPane(state: DownloadOptionsState, locationName: String?, onPickL
         Modifier.width(272.dp).fillMaxHeight().background(DesignColors.SurfaceDim).padding(DesignSpacing.Space24),
         verticalArrangement = Arrangement.spacedBy(DesignSpacing.Space16),
     ) {
-        Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
-            ThumbImage(state.video.thumbs, RoundedCornerShape(10.dp)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+            ThumbImage(state.video.thumbs, RoundedCornerShape(12.dp)) {
                 ThumbPlaceholder(Icons.Outlined.Image, 26.dp)
             }
             Badges(state.badgeItem, Modifier.align(Alignment.BottomEnd).padding(DesignSpacing.Space8), textSize = 11, iconSize = 14.dp)
@@ -251,7 +251,7 @@ private fun TrackRow(icon: ImageVector, title: String, alignTop: Boolean = false
         verticalAlignment = if (alignTop) Alignment.Top else Alignment.CenterVertically,
     ) {
         Box(
-            Modifier.size(34.dp).clip(RoundedCornerShape(9.dp)).background(DesignColors.SurfaceDim),
+            Modifier.size(34.dp).clip(RoundedCornerShape(8.dp)).background(DesignColors.SurfaceDim),
             contentAlignment = Alignment.Center,
         ) { Icon(icon, null, Modifier.size(18.dp), tint = DesignColors.InkSoft) }
         Text(
@@ -315,8 +315,8 @@ internal fun DropdownField(value: String, menu: @Composable ColumnScope.(close: 
             Modifier
                 .fillMaxWidth()
                 .height(36.dp)
-                .clip(RoundedCornerShape(9.dp))
-                .border(1.dp, DesignColors.Outline, RoundedCornerShape(9.dp))
+                .clip(RoundedCornerShape(8.dp))
+                .border(1.dp, DesignColors.Outline, RoundedCornerShape(8.dp))
                 .clickable(role = Role.DropdownList) { open = true }
                 .padding(horizontal = DesignSpacing.Space8),
             verticalAlignment = Alignment.CenterVertically,
@@ -324,7 +324,7 @@ internal fun DropdownField(value: String, menu: @Composable ColumnScope.(close: 
             Text(value, Modifier.weight(1f), style = TextStyle(fontSize = 14.sp, color = DesignColors.Ink), maxLines = 1)
             Icon(Icons.Default.KeyboardArrowDown, null, Modifier.size(18.dp), tint = DesignColors.InkSoft)
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = DesignColors.Surface) {
+        AppDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             menu { open = false }
         }
     }
@@ -333,7 +333,7 @@ internal fun DropdownField(value: String, menu: @Composable ColumnScope.(close: 
 @Composable
 private fun ContainerToggle(state: DownloadOptionsState) {
     Row(
-        Modifier.clip(RoundedCornerShape(9.dp)).background(DesignColors.SurfaceDim).padding(DesignSpacing.Space2),
+        Modifier.clip(RoundedCornerShape(8.dp)).background(DesignColors.SurfaceDim).padding(DesignSpacing.Space2),
         horizontalArrangement = Arrangement.spacedBy(DesignSpacing.Space2),
     ) {
         state.containers.forEach { container ->
@@ -342,7 +342,7 @@ private fun ContainerToggle(state: DownloadOptionsState) {
                 Modifier
                     .width(96.dp)
                     .height(30.dp)
-                    .clip(RoundedCornerShape(7.dp))
+                    .clip(RoundedCornerShape(8.dp))
                     .background(if (selected) DesignColors.Surface else Color.Transparent)
                     .selectable(selected = selected, role = Role.RadioButton) { state.container = container },
                 contentAlignment = Alignment.Center,

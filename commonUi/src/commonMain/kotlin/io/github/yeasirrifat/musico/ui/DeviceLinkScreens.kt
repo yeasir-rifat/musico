@@ -274,7 +274,7 @@ internal fun AccentButton(text: String, enabled: Boolean, onClick: () -> Unit) {
                 RoundedCornerShape(8.dp),
             )
             .focusRing(RoundedCornerShape(8.dp))
-            .clickable(enabled = enabled, onClick = onClick)
+            .bounceClickable(pressedScale = 0.98f, enabled = enabled, onClick = onClick)
             .padding(vertical = 14.dp),
         contentAlignment = Alignment.Center,
     ) {

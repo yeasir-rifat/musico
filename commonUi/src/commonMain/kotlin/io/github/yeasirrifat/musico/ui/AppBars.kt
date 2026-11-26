@@ -390,7 +390,7 @@ internal fun AppBarRow(content: @Composable RowScope.() -> Unit) {
  *  inline content keeps a fixed position while the title text changes underneath it. */
 @Composable
 internal fun RowScope.AppBarTitle(text: String, fill: Boolean = true, reserveWidthOf: List<String> = emptyList()) {
-    val style = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.Bold, color = DesignColors.Ink)
+    val style = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Bold, color = DesignColors.Ink)
     val modifier = if (fill) Modifier.weight(1f) else Modifier
     if (reserveWidthOf.isEmpty()) {
         Text(text, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = modifier.semantics { heading() })

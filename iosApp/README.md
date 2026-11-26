@@ -1,8 +1,8 @@
 # iosApp — the shared Compose UI on iOS
 
-The iOS product shell: runs the **same** shared Compose `App` (`:commonUi`) as the desktop and Android
-shells, on a real iPhone/iPad, over the AVFoundation local + MSE YouTube engines. Symmetric with
-`:desktopApp` and `:androidApp`.
+The iOS product shell: runs the **same** shared Compose `App` (`:commonUi`) as the Android
+shell, on a real iPhone/iPad, over the AVFoundation local + MSE YouTube engines. Symmetric with
+`:androidApp`.
 
 `iosApp/iOSApp.swift` (SwiftUI `@main`) hosts `MainViewControllerKt.MainViewController()` from the
 `:commonUi` **MusicoApp** framework, which builds the iOS `AppGraph` and runs `App(graph)`.

@@ -177,7 +177,7 @@ fun SectionHeader(
         Box(
             Modifier
                 .size(width = 4.dp, height = 16.dp)
-                .background(DesignColors.Accent, RoundedCornerShape(2.dp)),
+                .background(DesignColors.Accent, RoundedCornerShape(4.dp)),
         )
         if (header != null && header.iconThumbs.isNotEmpty()) {
             Box(
@@ -193,7 +193,7 @@ fun SectionHeader(
             sectionTitle(header),
             // A step above the 13.5sp item titles — with the tick, what makes headers land at a
             // glance rather than reading as another row of metadata.
-            style = TextStyle(fontSize = 16.5.sp, fontWeight = FontWeight.ExtraBold, color = DesignColors.Ink),
+            style = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = DesignColors.Ink),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = true).semantics { heading() },
@@ -222,7 +222,7 @@ fun SectionHeader(
                         if (cta != null) {
                             Modifier
                                 .clip(RoundedCornerShape(999.dp))
-                                .clickable(role = Role.Button, onClick = cta)
+                                .bounceClickable(pressedScale = 0.98f, role = Role.Button, onClick = cta)
                                 .padding(horizontal = SectionCtaPaddingH, vertical = SectionCtaPaddingV)
                         } else {
                             Modifier
@@ -235,7 +235,7 @@ fun SectionHeader(
                         // A tappable CTA always says what it does — the engine's label when it sent
                         // one, the app's localized text otherwise (shelf endpoints carry no text).
                         val text = if (header.ctaText != null || cta != null) label else null
-                        text?.let { Text(it, style = TextStyle(fontSize = 13.5.sp, color = DesignColors.InkSoft)) }
+                        text?.let { Text(it, style = TextStyle(fontSize = 14.sp, color = DesignColors.InkSoft)) }
                         if (!playAll) {
                             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(18.dp), tint = DesignColors.InkSoft)
                         }
@@ -567,7 +567,7 @@ internal fun MoreMenu(
             open = false
             openedByKey = false
         }
-        DropdownMenu(expanded = open, onDismissRequest = dismiss) {
+        AppDropdownMenu(expanded = open, onDismissRequest = dismiss) {
             val firstEntry = remember { FocusRequester() }
             actions.entries.forEachIndexed { index, (label, action) ->
                 DropdownMenuItem(
@@ -578,7 +578,8 @@ internal fun MoreMenu(
                         null
                     },
                     onClick = { action(); dismiss() },
-                    modifier = if (index == 0) Modifier.focusRequester(firstEntry) else Modifier,
+                    modifier = (if (index == 0) Modifier.focusRequester(firstEntry) else Modifier)
+                        .menuHairline(index < actions.entries.lastIndex),
                 )
             }
             if (openedByKey && actions.entries.isNotEmpty()) {
@@ -643,10 +644,10 @@ private fun RectThumb(
         modifier
             .size(width = width, height = height)
             .then(if (stacked) Modifier.drawBehind { drawPlaylistStack(stackFar, stackNear) } else Modifier)
-            .clip(RoundedCornerShape(10.dp)),
+            .clip(RoundedCornerShape(12.dp)),
         contentAlignment = Alignment.Center,
     ) {
-        ThumbImage(item.thumbs, RoundedCornerShape(10.dp)) {
+        ThumbImage(item.thumbs, RoundedCornerShape(12.dp)) {
             ThumbPlaceholder(Icons.Outlined.Image, if (height < 80.dp) 21.dp else 30.dp)
         }
         WatchedBar(item, Modifier.align(Alignment.BottomCenter))
@@ -679,7 +680,7 @@ internal fun LiveBadge(textSize: Int, modifier: Modifier = Modifier) {
     Text(
         stringResource(Res.string.badge_live),
         style = TextStyle(fontSize = textSize.sp, fontWeight = FontWeight.Bold, color = Color.White),
-        modifier = modifier.background(Color(0xFFCC0000), RoundedCornerShape(3.dp)).padding(horizontal = 5.dp, vertical = 2.dp),
+        modifier = modifier.background(Color(0xFFCC0000), RoundedCornerShape(4.dp)).padding(horizontal = 5.dp, vertical = 2.dp),
     )
 }
 
@@ -694,7 +695,7 @@ internal fun Badges(item: YtFeedItem, modifier: Modifier, textSize: Int, iconSiz
         // just the icon when it didn't (YouTube Music cards). The glyph names the kind: an endless
         // Mix (RD… id) → infinity, an album → the record, anything else → the playlist mark.
         item.kind == YtFeedItem.KIND_PLAYLIST || item.itemCount != null -> Row(
-            modifier.background(DesignColors.BadgeScrim, RoundedCornerShape(3.dp)).padding(horizontal = 5.dp, vertical = 2.dp),
+            modifier.background(DesignColors.BadgeScrim, RoundedCornerShape(4.dp)).padding(horizontal = 5.dp, vertical = 2.dp),
             horizontalArrangement = Arrangement.spacedBy(3.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -711,7 +712,7 @@ internal fun Badges(item: YtFeedItem, modifier: Modifier, textSize: Int, iconSiz
             item.itemCount?.let { Text(it, style = badgeText) }
         }
         item.duration != null -> Row(
-            modifier.background(DesignColors.BadgeInk, RoundedCornerShape(3.dp)).padding(horizontal = 5.dp, vertical = 2.dp)
+            modifier.background(DesignColors.BadgeInk, RoundedCornerShape(4.dp)).padding(horizontal = 5.dp, vertical = 2.dp)
                 .spokenAs(
                     listOfNotNull(
                         if (item.musicVideo) stringResource(Res.string.a11y_kind_music_video) else null,
@@ -731,7 +732,7 @@ internal fun Badges(item: YtFeedItem, modifier: Modifier, textSize: Int, iconSiz
             Icons.Outlined.MusicNote,
             null,
             modifier
-                .background(DesignColors.BadgeInk, RoundedCornerShape(3.dp))
+                .background(DesignColors.BadgeInk, RoundedCornerShape(4.dp))
                 .padding(horizontal = 4.dp, vertical = 2.dp)
                 .size(iconSize)
                 .spokenAs(stringResource(Res.string.a11y_kind_music_video)),
@@ -741,7 +742,7 @@ internal fun Badges(item: YtFeedItem, modifier: Modifier, textSize: Int, iconSiz
             Icons.Outlined.Album,
             null,
             modifier
-                .background(DesignColors.BadgeScrim, RoundedCornerShape(3.dp))
+                .background(DesignColors.BadgeScrim, RoundedCornerShape(4.dp))
                 .padding(horizontal = 4.dp, vertical = 2.dp)
                 .size(iconSize)
                 .spokenAs(stringResource(Res.string.a11y_kind_album)),

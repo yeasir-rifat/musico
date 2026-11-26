@@ -37,11 +37,6 @@ env:
   SAVE_CACHE: ${{ github.ref == 'refs/heads/master' }}
   # Read by every Gradle run as -PsentryEnvironment.
   ORG_GRADLE_PROJECT_sentryEnvironment: ${{ startsWith(github.ref, 'refs/tags/release-') && 'production' || 'beta' }}
-  # The same for the Rust desktop app's cargo builds (desktopRust reads it at compile time).
-  MUSICO_SENTRY_ENVIRONMENT: ${{ startsWith(github.ref, 'refs/tags/release-') && 'production' || 'beta' }}
-  # On a tag the Rust desktop build fails without its release keys (update key, Sentry DSN, config
-  # service): a build without the update key could never update itself again.
-  MUSICO_REQUIRE_SECRETS: ${{ startsWith(github.ref, 'refs/tags/') && '1' || '0' }}
   # The ffmpeg-build commit the apps link against. Bumping it rebuilds every ffmpeg pack once (on the
   # next master run, which saves it); otherwise each pack comes from the cache keyed on this ref.
   FFMPEG_BUILD_REPO: ymusic-io/ffmpeg-build
@@ -49,21 +44,9 @@ env:
   # The NDK (r28c) for the Android ffmpeg packs and the app's own native code, installed with the
   # runner's sdkmanager: the image's ANDROID_NDK_LATEST_HOME moves (r30 fails android-x86_64).
   NDK_VERSION: 28.2.13676358
-  # The installer msys2/setup-msys2 (pinned below) extracts; both must change together. The Seed MSYS2
-  # installer step fetches it from GitHub or a mirror into the tool cache, where setup-msys2 looks first.
-  MSYS2_INSTALLER_DATE: '2026-09-27'
-  MSYS2_INSTALLER_SHA256: ad336cccfda47758b5e15cda993fbba421115cb0b126697daef1ee4dfe37209f
-  # The desktop app's Rust toolchain, and the pinned AppImage tooling (checked by SHA-256 in the linux
-  # job; appimagetool would otherwise fetch the runtime's moving "continuous" build).
-  RUST_TOOLCHAIN: 1.99.1
-  APPIMAGETOOL_VERSION: '1.9.1'
-  APPIMAGE_RUNTIME_VERSION: '20251108'
-  # The sentry-cli the release job uploads the desktop debug files with, checked by SHA-256.
-  SENTRY_CLI_VERSION: '3.8.2'
-  SENTRY_CLI_SHA256: c958865f9d4000183509ea21b1f04925d5390de6d8d87386b9e69f2b305070c3
 
 jobs:
-  # The checkouts sit side by side (MusicoV4/ + ffmpeg-build/): the Gradle and desktop builds read
+  # The checkouts sit side by side (MusicoV4/ + ffmpeg-build/): the Gradle builds read
   # ../ffmpeg-build/out/<slug>, exactly as on a developer machine.
   # One job per platform, so a platform's build waits only for its own ffmpeg packs.
   ffmpeg-android:
@@ -160,7 +143,6 @@ jobs:
       matrix:
         include:
           - { slug: macos-arm64, runner: macos-15 }
-          - { slug: macos-x86_64, runner: macos-15-intel }
     steps:
       - id: cache
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
@@ -192,187 +174,6 @@ jobs:
       # The builds take the pack from this job, not from the cache: a tag's miss is never saved. tar keeps
       # the executable bits and symlinks an artifact would drop.
       - name: Hand the pack on
-        run: tar -cf "ffmpeg-$SLUG.tar" -C ffmpeg-build/out "$SLUG"
-        env:
-          SLUG: ${{ matrix.slug }}
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: ffmpeg-${{ matrix.slug }}
-          path: ffmpeg-${{ matrix.slug }}.tar
-          retention-days: 7
-          if-no-files-found: error
-
-  # In the desktop packages' ubuntu:22.04 container, so the libav it builds needs glibc 2.35 too.
-  ffmpeg-linux:
-    name: ffmpeg ${{ matrix.slug }}
-    runs-on: ${{ matrix.runner }}
-    container: ubuntu:22.04
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { slug: linux-x86_64, runner: ubuntu-24.04 }
-          - { slug: linux-arm64, runner: ubuntu-24.04-arm }
-    steps:
-      # zstd before the restore: the entries are zstd tarballs, and without it the cache misses.
-      - run: |
-          apt-get update
-          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends zstd
-      - id: cache
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: ffmpeg-build/out/${{ matrix.slug }}
-          key: ffmpeg-${{ matrix.slug }}-ubuntu22.04-${{ env.FFMPEG_BUILD_REF }}
-
-      # git before the checkout: without it actions/checkout falls back to a tarball, which has no submodules.
-      - if: steps.cache.outputs.cache-hit != 'true'
-        run: |
-          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends git ca-certificates curl \
-            build-essential nasm automake autoconf libtool pkg-config meson ninja-build python3 patchelf zlib1g-dev
-      - if: steps.cache.outputs.cache-hit != 'true'
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          repository: ${{ env.FFMPEG_BUILD_REPO }}
-          ref: ${{ env.FFMPEG_BUILD_REF }}
-          path: ffmpeg-build
-          submodules: recursive
-          fetch-depth: 1
-
-      - if: steps.cache.outputs.cache-hit != 'true'
-        working-directory: ffmpeg-build
-        run: |
-          git config --global --add safe.directory '*'
-          scripts/build-desktop.sh || {
-            for log in .deps/.build/*/config.log; do
-              [ -f "$log" ] && { echo "::group::$log"; tail -n 80 "$log"; echo "::endgroup::"; }
-            done
-            exit 1
-          }
-
-      - if: steps.cache.outputs.cache-hit != 'true' && env.SAVE_CACHE == 'true'
-        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: ffmpeg-build/out/${{ matrix.slug }}
-          key: ${{ steps.cache.outputs.cache-primary-key }}
-
-      # The builds take the pack from this job, not from the cache: a tag's miss is never saved. tar keeps
-      # the executable bits and symlinks an artifact would drop.
-      - name: Hand the pack on
-        run: tar -cf "ffmpeg-$SLUG.tar" -C ffmpeg-build/out "$SLUG"
-        env:
-          SLUG: ${{ matrix.slug }}
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: ffmpeg-${{ matrix.slug }}
-          path: ffmpeg-${{ matrix.slug }}.tar
-          retention-days: 7
-          if-no-files-found: error
-
-  ffmpeg-windows:
-    name: ffmpeg ${{ matrix.slug }}
-    runs-on: ${{ matrix.runner }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          # Native under MSYS2, as on a developer machine. CLANGARM64 has no gcc: HOST_CC is
-          # ffmpeg's compiler, which its configure otherwise assumes is gcc.
-          - slug: windows-x86_64
-            runner: windows-2022
-            msystem: MINGW64
-            cc: gcc
-            packages: >-
-              mingw-w64-x86_64-toolchain mingw-w64-x86_64-nasm mingw-w64-x86_64-pkgconf
-              mingw-w64-x86_64-meson mingw-w64-x86_64-ninja mingw-w64-x86_64-zlib
-          - slug: windows-arm64
-            runner: windows-11-arm
-            msystem: CLANGARM64
-            cc: clang
-            packages: >-
-              mingw-w64-clang-aarch64-toolchain mingw-w64-clang-aarch64-pkgconf
-              mingw-w64-clang-aarch64-meson mingw-w64-clang-aarch64-ninja
-              mingw-w64-clang-aarch64-zlib
-    steps:
-      # The Windows runner checks out with CRLF, which breaks every shell script ffmpeg-build runs.
-      - run: git config --global core.autocrlf false
-
-      - id: cache
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: ffmpeg-build/out/${{ matrix.slug }}
-          key: ffmpeg-${{ matrix.slug }}-${{ env.FFMPEG_BUILD_REF }}
-
-      - if: steps.cache.outputs.cache-hit != 'true'
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          repository: ${{ env.FFMPEG_BUILD_REPO }}
-          ref: ${{ env.FFMPEG_BUILD_REF }}
-          path: ffmpeg-build
-          submodules: recursive
-          fetch-depth: 1
-
-      - if: steps.cache.outputs.cache-hit != 'true'
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: msys2-installer
-          key: msys2-installer-${{ env.MSYS2_INSTALLER_DATE }}-${{ env.MSYS2_INSTALLER_SHA256 }}
-      - name: Seed MSYS2 installer
-        if: steps.cache.outputs.cache-hit != 'true'
-        shell: bash
-        run: |
-          set -euo pipefail
-          day="${MSYS2_INSTALLER_DATE//-/}"
-          file="msys2-base-x86_64-$day.sfx.exe"
-          dir="$(cygpath -u "$RUNNER_TOOL_CACHE")/msys2-installer/0.0.$day/x64"
-          cached=msys2-installer/base.exe
-          mkdir -p "$dir" msys2-installer
-          verified() { echo "$MSYS2_INSTALLER_SHA256  $cached" | sha256sum -c --status; }
-          seed() { cp "$cached" "$dir/base.exe"; touch "$dir.complete"; echo "MSYS2 installer from $1"; exit 0; }
-          if [ -f "$cached" ] && verified; then seed "the cache"; fi
-          for url in \
-            "https://github.com/msys2/msys2-installer/releases/download/$MSYS2_INSTALLER_DATE/$file" \
-            "https://repo.msys2.org/distrib/x86_64/$file" \
-            "https://mirror.msys2.org/distrib/x86_64/$file" \
-            "https://mirrors.tuna.tsinghua.edu.cn/msys2/distrib/x86_64/$file"; do
-            if curl -fsSL --retry 3 --retry-all-errors --connect-timeout 20 -o "$cached" "$url" && verified; then
-              seed "$url"
-            fi
-            echo "::warning::MSYS2 installer download failed: $url"
-          done
-          echo "::error::MSYS2 installer: every source failed"
-          exit 1
-      - if: steps.cache.outputs.cache-hit != 'true'
-        uses: msys2/setup-msys2@ec48f7c5447b3140e2b088413ae3a55687bccb6e # v2.33.0
-        with:
-          msystem: ${{ matrix.msystem }}
-          update: true
-          install: git make diffutils autoconf automake libtool patch ${{ matrix.packages }}
-          # Runs only when ffmpeg rebuilds: a package cache would expire unused between rebuilds.
-          cache: false
-
-      - if: steps.cache.outputs.cache-hit != 'true'
-        shell: msys2 {0}
-        working-directory: ffmpeg-build
-        env:
-          HOST_CC: ${{ matrix.cc }}
-        run: |
-          scripts/build-desktop.sh || {
-            for log in .deps/.build/*/config.log; do
-              [ -f "$log" ] && { echo "::group::$log"; tail -n 80 "$log"; echo "::endgroup::"; }
-            done
-            exit 1
-          }
-
-      - if: steps.cache.outputs.cache-hit != 'true' && env.SAVE_CACHE == 'true'
-        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: ffmpeg-build/out/${{ matrix.slug }}
-          key: ${{ steps.cache.outputs.cache-primary-key }}
-
-      # The builds take the pack from this job, not from the cache: a tag's miss is never saved. tar keeps
-      # the executable bits and symlinks an artifact would drop.
-      - name: Hand the pack on
-        shell: bash
         run: tar -cf "ffmpeg-$SLUG.tar" -C ffmpeg-build/out "$SLUG"
         env:
           SLUG: ${{ matrix.slug }}
@@ -514,7 +315,7 @@ jobs:
           path: ${{ runner.temp }}/js-bundles/*.js
           if-no-files-found: error
 
-  # engine.js / player.js for the desktop builds, which embed them (the android job builds its own).
+  # engine.js / player.js for the compat job (the android job builds its own).
   engine-js:
     runs-on: ubuntu-24.04
     steps:
@@ -560,565 +361,6 @@ jobs:
             MusicoV4/engine-js/build/dist/player.js
           if-no-files-found: error
 
-  # The desktop app is the Rust one in desktopRust/ (the Kotlin :desktopApp is for
-  # development only). It builds against this checkout (MUSICO_V4_DIR: C sources, strings, icons,
-  # the version line) and ../ffmpeg-build, as on a developer machine.
-  #
-  # The DMG: on a tag the shipped bundle (--release: the JVM app's bundle id, which its updater and
-  # Keychain item follow, the Developer ID from MACOS_CERT_P12, hardened runtime, notarized with
-  # secrets.enc's mac.notarization.*); any of them missing fails the job. Off a tag, the same release
-  # build in an ad-hoc signed DMG under the dev bundle id (--dmg), which needs no secret.
-  macos:
-    name: macos ${{ matrix.slug }}
-    needs: [engine-js, ffmpeg-macos]
-    runs-on: ${{ matrix.runner }}
-    env:
-      # Whether to open secrets.enc (a tag, and the repo has its passphrase); the passphrase itself goes to
-      # the Restore secrets step alone.
-      HAS_SECRETS: ${{ startsWith(github.ref, 'refs/tags/') && secrets.SECRETS_PASSPHRASE != '' }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { slug: macos-arm64, runner: macos-15 }
-          - { slug: macos-x86_64, runner: macos-15-intel }
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          path: MusicoV4
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          name: engine-js
-          path: MusicoV4/engine-js/build/dist
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          name: ffmpeg-${{ matrix.slug }}
-          path: ffmpeg-packs
-      - name: Unpack the ffmpeg pack
-        run: mkdir -p ffmpeg-build/out && tar -xf "ffmpeg-packs/ffmpeg-${{ matrix.slug }}.tar" -C ffmpeg-build/out
-
-      - name: Install Rust
-        run: |
-          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
-          rustup default "$RUST_TOOLCHAIN"
-      # The registry plus target/ trimmed to the registry dependencies, keyed on the toolchain and
-      # Cargo.lock; a new lockfile restores the newest same-target entry. rust-cache drops every crate under
-      # desktopRust/ before the save, the vendored gpui patches included, so those rebuild every run.
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          workspaces: MusicoV4/desktopRust -> target
-          key: ${{ matrix.slug }}
-          cache-bin: false
-          save-if: ${{ env.SAVE_CACHE == 'true' }}
-
-      # secrets.enc → secrets.properties + signing/; the Rust build reads its keys from
-      # secrets.properties and, on a tag, fails without them (MUSICO_REQUIRE_SECRETS).
-      - name: Restore secrets
-        if: env.HAS_SECRETS == 'true'
-        working-directory: MusicoV4
-        env:
-          SECRETS_PASSPHRASE: ${{ secrets.SECRETS_PASSPHRASE }}
-        run: |
-          bash ./decrypt.sh
-
-      # Repository secrets (not secrets.enc), as ffmpeg-build's release signing had them:
-      #   MACOS_CERT_P12       Developer ID .p12, base64:  base64 -i cert.p12 | pbcopy
-      #   MACOS_CERT_PASSWORD  its export password
-      # The identity goes into a throwaway keychain, and its name becomes CODESIGN_IDENTITY for the
-      # bundle script.
-      - name: Import signing identity
-        if: env.IS_TAG == 'true'
-        env:
-          MACOS_CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
-          MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
-        run: |
-          set -euo pipefail
-          if [ -z "$MACOS_CERT_P12" ]; then
-            echo "no MACOS_CERT_P12: the 4.0.x updater installs only a DMG signed by the Musico team" >&2
-            exit 1
-          fi
-          KEYCHAIN="$RUNNER_TEMP/signing.keychain-db"
-          KEYCHAIN_PASSWORD="$(uuidgen)"
-          CERT="$RUNNER_TEMP/cert.p12"
-
-          echo "$MACOS_CERT_P12" | base64 --decode > "$CERT"
-          [ -s "$CERT" ] || { echo "MACOS_CERT_P12 is empty or is not base64" >&2; exit 1; }
-
-          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
-          # Without this the keychain relocks mid-build and codesign waits on a UI prompt.
-          security set-keychain-settings -lut 21600 "$KEYCHAIN"
-          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
-          # A wrong password fails here loudly. A .p12 exported from Keychain Access's "Keys"
-          # category holds the private key alone and imports silently — caught just below.
-          security import "$CERT" -P "$MACOS_CERT_PASSWORD" -A -f pkcs12 -k "$KEYCHAIN"
-          rm -f "$CERT"
-          if [ "$(security find-certificate -a "$KEYCHAIN" 2>/dev/null | grep -c '^keychain:')" -lt 1 ]; then
-            echo "the .p12 holds a private key but no certificate. Re-export the identity from" >&2
-            echo "Keychain Access under \"My Certificates\", not under \"Keys\"." >&2
-            exit 1
-          fi
-          security set-key-partition-list -S apple-tool:,apple:,codesign: -s \
-            -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN" >/dev/null
-          # Appended, not substituted: the runner's keychains carry the Apple intermediates the chain needs.
-          security list-keychain -d user -s "$KEYCHAIN" $(security list-keychain -d user | tr -d ' "')
-
-          echo "identities in the signing keychain:"
-          security find-identity -p codesigning "$KEYCHAIN" | sed 's/^/  /'
-          # sed, not grep: a non-matching grep under pipefail would abort before the diagnosis prints.
-          IDENTITY="$(security find-identity -v -p codesigning "$KEYCHAIN" \
-            | sed -n '/Developer ID Application/{s/.*"\(.*\)".*/\1/p;q;}')"
-          if [ -z "$IDENTITY" ]; then
-            echo "no VALID Developer ID Application identity. From the listing above:" >&2
-            echo "  listed, but not valid -> the .p12 is missing its intermediate certificate" >&2
-            echo "  not listed at all     -> wrong MACOS_CERT_PASSWORD, or not a Developer ID .p12" >&2
-            exit 1
-          fi
-          echo "signing as: $IDENTITY"
-          echo "CODESIGN_IDENTITY=$IDENTITY" >> "$GITHUB_ENV"
-
-      # Runs the packed ffmpeg through the app's process runner: it must start, and its Duration line
-      # (the Library's durations and @size:seconds playlist codes) must keep its formatting. Its debug
-      # build goes outside target/, which the rust cache saves for the release build alone.
-      - name: Check the packed ffmpeg
-        working-directory: MusicoV4/desktopRust
-        run: |
-          export MUSICO_V4_DIR="$GITHUB_WORKSPACE/MusicoV4"
-          export FFMPEG_BUILD_DIR="$GITHUB_WORKSPACE/ffmpeg-build"
-          CARGO_TARGET_DIR="$RUNNER_TEMP/ffmpeg-test" cargo test -p musico-ffmpeg --test duration_format
-
-      - name: Package the DMG
-        working-directory: MusicoV4/desktopRust
-        run: |
-          set -euo pipefail
-          export MUSICO_V4_DIR="$GITHUB_WORKSPACE/MusicoV4"
-          export FFMPEG_BUILD_DIR="$GITHUB_WORKSPACE/ffmpeg-build"
-          if [ "$IS_TAG" != true ]; then
-            bash tools/bundle-macos.sh --dmg --out "$GITHUB_WORKSPACE/dist"
-            exit 0
-          fi
-          property() { sed -n "s/^$1=//p" "$MUSICO_V4_DIR/secrets.properties" 2>/dev/null | head -n 1; }
-          MUSICO_MAC_APPLE_ID="$(property mac.notarization.appleId)" \
-          MUSICO_MAC_APPLE_PASSWORD="$(property mac.notarization.password)" \
-          MUSICO_MAC_TEAM_ID="$(property mac.notarization.teamId)" \
-            bash tools/bundle-macos.sh --release --out "$GITHUB_WORKSPACE/dist"
-
-      - name: Discard secrets
-        if: always()
-        run: |
-          rm -rf MusicoV4/secrets.properties MusicoV4/signing
-          security delete-keychain "$RUNNER_TEMP/signing.keychain-db" 2>/dev/null || true
-
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: ${{ matrix.slug }}-dmg
-          path: dist/*.dmg
-          if-no-files-found: error
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: ${{ matrix.slug }}-debug
-          path: dist/debug
-          if-no-files-found: error
-
-  # The staged app folder (Musico.exe, ffmpeg.exe, DLLs) that windows-setup signs and packs. x86_64 on
-  # the windows-gnu Rust host with MSYS2's MinGW gcc; arm64 on the aarch64-pc-windows-gnullvm host
-  # with CLANGARM64's clang (MSYS2 has no arm64 gcc).
-  windows:
-    name: windows ${{ matrix.slug }}
-    needs: [engine-js, ffmpeg-windows]
-    runs-on: ${{ matrix.runner }}
-    env:
-      # Whether to open secrets.enc (a tag, and the repo has its passphrase); the passphrase itself goes to
-      # the Restore secrets step alone.
-      HAS_SECRETS: ${{ startsWith(github.ref, 'refs/tags/') && secrets.SECRETS_PASSPHRASE != '' }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { slug: windows-x86_64, runner: windows-2022, msystem: MINGW64, prefix: mingw64,
-              host: x86_64-pc-windows-gnu, packages: 'mingw-w64-x86_64-toolchain' }
-          - { slug: windows-arm64, runner: windows-11-arm, msystem: CLANGARM64, prefix: clangarm64,
-              host: aarch64-pc-windows-gnullvm, packages: 'mingw-w64-clang-aarch64-toolchain' }
-    steps:
-      - run: git config --global core.autocrlf false
-
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          path: MusicoV4
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          name: engine-js
-          path: MusicoV4/engine-js/build/dist
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          name: ffmpeg-${{ matrix.slug }}
-          path: ffmpeg-packs
-      - name: Unpack the ffmpeg pack
-        shell: bash
-        run: mkdir -p ffmpeg-build/out && tar -xf "ffmpeg-packs/ffmpeg-${{ matrix.slug }}.tar" -C ffmpeg-build/out
-
-      # The MinGW toolchain for the C sources (GCC/Clang-only C; MSVC rejects it).
-      - id: msys2-installer
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: msys2-installer
-          key: msys2-installer-${{ env.MSYS2_INSTALLER_DATE }}-${{ env.MSYS2_INSTALLER_SHA256 }}
-      - name: Seed MSYS2 installer
-        shell: bash
-        run: |
-          set -euo pipefail
-          day="${MSYS2_INSTALLER_DATE//-/}"
-          file="msys2-base-x86_64-$day.sfx.exe"
-          dir="$(cygpath -u "$RUNNER_TOOL_CACHE")/msys2-installer/0.0.$day/x64"
-          cached=msys2-installer/base.exe
-          mkdir -p "$dir" msys2-installer
-          verified() { echo "$MSYS2_INSTALLER_SHA256  $cached" | sha256sum -c --status; }
-          seed() { cp "$cached" "$dir/base.exe"; touch "$dir.complete"; echo "MSYS2 installer from $1"; exit 0; }
-          if [ -f "$cached" ] && verified; then seed "the cache"; fi
-          for url in \
-            "https://github.com/msys2/msys2-installer/releases/download/$MSYS2_INSTALLER_DATE/$file" \
-            "https://repo.msys2.org/distrib/x86_64/$file" \
-            "https://mirror.msys2.org/distrib/x86_64/$file" \
-            "https://mirrors.tuna.tsinghua.edu.cn/msys2/distrib/x86_64/$file"; do
-            if curl -fsSL --retry 3 --retry-all-errors --connect-timeout 20 -o "$cached" "$url" && verified; then
-              seed "$url"
-            fi
-            echo "::warning::MSYS2 installer download failed: $url"
-          done
-          echo "::error::MSYS2 installer: every source failed"
-          exit 1
-      - if: steps.msys2-installer.outputs.cache-hit != 'true' && env.SAVE_CACHE == 'true'
-        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: msys2-installer
-          key: ${{ steps.msys2-installer.outputs.cache-primary-key }}
-      # Not setup-msys2's package cache: it saves on any ref whose package files differ from what it
-      # restored, a miss included. The key needs no versions: pacman installs from the pinned installer's
-      # database (no -y).
-      - id: msys2
-        uses: msys2/setup-msys2@ec48f7c5447b3140e2b088413ae3a55687bccb6e # v2.33.0
-        with:
-          msystem: ${{ matrix.msystem }}
-          cache: false
-      - id: msys2-packages
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: ${{ steps.msys2.outputs.msys2-location }}/var/cache/pacman/pkg
-          key: msys2-packages-${{ env.MSYS2_INSTALLER_DATE }}-${{ matrix.packages }}
-      - name: Install the MinGW toolchain
-        shell: msys2 {0}
-        run: pacman --noconfirm -S --needed --overwrite '*' ${{ matrix.packages }}
-      - if: steps.msys2-packages.outputs.cache-hit != 'true' && env.SAVE_CACHE == 'true'
-        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: ${{ steps.msys2.outputs.msys2-location }}/var/cache/pacman/pkg
-          key: ${{ steps.msys2-packages.outputs.cache-primary-key }}
-      - name: Locate MinGW
-        shell: bash
-        run: echo "MINGW_HOME=$(cygpath -m '${{ steps.msys2.outputs.msys2-location }}')/${{ matrix.prefix }}" >> "$GITHUB_ENV"
-
-      # The toolchain's own host is the target: build scripts and the app share one linker.
-      - name: Install Rust
-        shell: bash
-        run: |
-          set -euo pipefail
-          if ! command -v rustup >/dev/null; then
-            arch=$([ "${{ matrix.host }}" = aarch64-pc-windows-gnullvm ] && echo aarch64 || echo x86_64)
-            curl -fsSL -o "$RUNNER_TEMP/rustup-init.exe" "https://static.rust-lang.org/rustup/dist/$arch-pc-windows-msvc/rustup-init.exe"
-            "$RUNNER_TEMP/rustup-init.exe" -y --profile minimal --default-host "${{ matrix.host }}" --default-toolchain none
-            echo "$USERPROFILE/.cargo/bin" >> "$GITHUB_PATH"
-            export PATH="$USERPROFILE/.cargo/bin:$PATH"
-          fi
-          rustup toolchain install "$RUST_TOOLCHAIN-${{ matrix.host }}" --profile minimal
-          rustup default "$RUST_TOOLCHAIN-${{ matrix.host }}"
-          rustc -vV
-      # The registry plus target/ trimmed to the registry dependencies, keyed on the toolchain and
-      # Cargo.lock; a new lockfile restores the newest same-target entry. rust-cache drops every crate under
-      # desktopRust/ before the save, the vendored gpui patches included, so those rebuild every run.
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          workspaces: MusicoV4/desktopRust -> target
-          key: ${{ matrix.slug }}
-          cache-bin: false
-          save-if: ${{ env.SAVE_CACHE == 'true' }}
-
-      - name: Restore secrets
-        if: env.HAS_SECRETS == 'true'
-        shell: bash
-        working-directory: MusicoV4
-        env:
-          SECRETS_PASSPHRASE: ${{ secrets.SECRETS_PASSPHRASE }}
-        run: |
-          bash ./decrypt.sh
-
-      # Runs the packed ffmpeg through the app's process runner: it must start, and its Duration line
-      # (the Library's durations and @size:seconds playlist codes) must keep its formatting. Its debug
-      # build goes outside target/, which the rust cache saves for the release build alone.
-      - name: Check the packed ffmpeg
-        shell: bash
-        working-directory: MusicoV4/desktopRust
-        env:
-          CC_aarch64_pc_windows_gnullvm: clang
-          AR_aarch64_pc_windows_gnullvm: llvm-ar
-          CARGO_TARGET_AARCH64_PC_WINDOWS_GNULLVM_LINKER: clang
-        run: |
-          set -euo pipefail
-          export MUSICO_V4_DIR="$GITHUB_WORKSPACE/MusicoV4"
-          export FFMPEG_BUILD_DIR="$GITHUB_WORKSPACE/ffmpeg-build"
-          PATH="$(cygpath -u "$MINGW_HOME")/bin:$PATH" CARGO_TARGET_DIR="$RUNNER_TEMP/ffmpeg-test" \
-            cargo test -p musico-ffmpeg --test duration_format
-
-      # The MinGW bin dir goes on PATH for this step alone: gcc/clang load their own DLLs from it (cc1.exe
-      # dies silently without them), but it would shadow Git Bash's tools in other steps.
-      - name: Stage the app folder
-        shell: bash
-        working-directory: MusicoV4/desktopRust
-        env:
-          CC_aarch64_pc_windows_gnullvm: clang
-          AR_aarch64_pc_windows_gnullvm: llvm-ar
-          CARGO_TARGET_AARCH64_PC_WINDOWS_GNULLVM_LINKER: clang
-        run: |
-          set -euo pipefail
-          export MUSICO_V4_DIR="$GITHUB_WORKSPACE/MusicoV4"
-          export FFMPEG_BUILD_DIR="$GITHUB_WORKSPACE/ffmpeg-build"
-          PATH="$(cygpath -u "$MINGW_HOME")/bin:$PATH" bash tools/package-windows.sh --out "$GITHUB_WORKSPACE/dist"
-
-      - name: Discard secrets
-        if: always()
-        shell: bash
-        run: rm -rf MusicoV4/secrets.properties MusicoV4/signing
-
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: ${{ matrix.slug }}-app
-          path: dist/Musico
-          if-no-files-found: error
-
-  # Both Inno Setup installers (Musico-<version>-windows-<x64|arm64>-setup.exe) from the staged app
-  # folders, in one job so one SimplySign login signs them all. On a tag, with CERTUM_EMAIL,
-  # TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID set, every executable and DLL, the uninstaller and the
-  # setup carry the Certum code-signing certificate: the job messages the maintainer's phone over
-  # Telegram and waits for a SimplySign code (.github/certum-sign.sh). Otherwise unsigned.
-  windows-setup:
-    needs: [windows]
-    runs-on: windows-2022
-    env:
-      SIGN: ${{ startsWith(github.ref, 'refs/tags/') && secrets.CERTUM_EMAIL != '' && secrets.TELEGRAM_BOT_TOKEN != '' && secrets.TELEGRAM_CHAT_ID != '' }}
-      # github.com/Le-Syl21/ssign (MIT): Certum's cloud API without SimplySign Desktop. Reviewed at this
-      # commit (v0.1.11); read the diff before moving it, it handles the login.
-      SSIGN_REV: 367bf7d3da14d5041d5e47f855ae2397b8028e33
-    steps:
-      - run: git config --global core.autocrlf false
-
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          path: MusicoV4
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          pattern: windows-*-app
-          path: apps
-
-      # Preinstalled on some runner images only; otherwise the pinned Chocolatey package. Wherever it
-      # lands (Inno 7 installs per user), its ISCC.exe is handed to the packaging script as ISCC.
-      - name: Install Inno Setup
-        shell: bash
-        env:
-          INNO_SETUP_VERSION: 6.7.1
-        run: |
-          set -euo pipefail
-          find_iscc() {
-            ls "/c/Program Files (x86)/Inno Setup "*/ISCC.exe "/c/Program Files/Inno Setup "*/ISCC.exe \
-              "$(cygpath -u "$LOCALAPPDATA")/Programs/Inno Setup "*/ISCC.exe 2>/dev/null | head -n 1 || true
-          }
-          iscc="$(find_iscc)"
-          [ -n "$iscc" ] || { choco install innosetup --version "$INNO_SETUP_VERSION" -y --no-progress; iscc="$(find_iscc)"; }
-          [ -n "$iscc" ] || { echo "ISCC.exe not found after installing Inno Setup" >&2; exit 1; }
-          echo "using $iscc"
-          echo "ISCC=$iscc" >> "$GITHUB_ENV"
-
-      # Master builds ssign on a miss and saves it, so a tag's signing only restores it.
-      - if: env.SIGN == 'true' || env.SAVE_CACHE == 'true'
-        id: ssign-cache
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: ssign
-          key: ssign-${{ env.SSIGN_REV }}
-      # The image's stable MSVC toolchain, as ssign's own CI builds it; --locked takes its Cargo.lock.
-      - name: Build ssign
-        if: (env.SIGN == 'true' || env.SAVE_CACHE == 'true') && steps.ssign-cache.outputs.cache-hit != 'true'
-        shell: bash
-        run: cargo install --locked --git https://github.com/Le-Syl21/ssign --rev "$SSIGN_REV" --root ssign ssign
-      - if: env.SAVE_CACHE == 'true' && steps.ssign-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: ssign
-          key: ${{ steps.ssign-cache.outputs.cache-primary-key }}
-
-      - name: Package the installers
-        shell: bash
-        working-directory: MusicoV4/desktopRust
-        env:
-          CERTUM_EMAIL: ${{ env.SIGN == 'true' && secrets.CERTUM_EMAIL || '' }}
-          TELEGRAM_BOT_TOKEN: ${{ env.SIGN == 'true' && secrets.TELEGRAM_BOT_TOKEN || '' }}
-          TELEGRAM_CHAT_ID: ${{ env.SIGN == 'true' && secrets.TELEGRAM_CHAT_ID || '' }}
-          SIGN_LABEL: ${{ github.ref_name }}
-        run: |
-          set -euo pipefail
-          export MUSICO_V4_DIR="$GITHUB_WORKSPACE/MusicoV4"
-          if [ "$SIGN" = true ]; then
-            export SIGN_SCRIPT="$GITHUB_WORKSPACE/MusicoV4/.github/certum-sign.sh"
-            export SSIGN="$(cygpath -m "$GITHUB_WORKSPACE/ssign/bin/ssign.exe")"
-            export XDG_RUNTIME_DIR="$(cygpath -m "$RUNNER_TEMP")/ssign-runtime"
-          elif [[ $GITHUB_REF == refs/tags/* ]]; then
-            echo "::warning::no CERTUM_EMAIL / TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID: the Windows installers are unsigned"
-          fi
-          for arch in x86_64 arm64; do
-            out="$GITHUB_WORKSPACE/dist/$arch"
-            mkdir -p "$out"
-            mv "$GITHUB_WORKSPACE/apps/windows-$arch-app" "$out/Musico"
-            bash tools/package-windows.sh --setup-only --arch "$arch" --out "$out"
-          done
-
-      - name: Verify the signatures
-        if: env.SIGN == 'true'
-        shell: pwsh
-        run: |
-          $files = Get-ChildItem dist -Recurse -Include *.exe, *.dll
-          $bad = $files | Get-AuthenticodeSignature | Where-Object Status -ne 'Valid'
-          $bad | Format-Table Status, StatusMessage, Path -AutoSize -Wrap
-          if ($bad) { throw "$($bad.Count) of $($files.Count) files are not validly signed" }
-          "$($files.Count) files validly signed"
-
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: windows-x86_64-setup
-          path: dist/x86_64/*-setup.exe
-          if-no-files-found: error
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: windows-arm64-setup
-          path: dist/arm64/*-setup.exe
-          if-no-files-found: error
-
-  # The Debian package the JVM app's updater installs over its own, and an AppImage, unsigned. In an
-  # ubuntu:22.04 container: the binaries then need glibc 2.35, not the runner's.
-  linux:
-    name: linux ${{ matrix.slug }}
-    needs: [engine-js, ffmpeg-linux]
-    runs-on: ${{ matrix.runner }}
-    container: ubuntu:22.04
-    env:
-      # Whether to open secrets.enc (a tag, and the repo has its passphrase); the passphrase itself goes to
-      # the Restore secrets step alone.
-      HAS_SECRETS: ${{ startsWith(github.ref, 'refs/tags/') && secrets.SECRETS_PASSPHRASE != '' }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { slug: linux-x86_64, runner: ubuntu-24.04, appimage: x86_64,
-              appimagetool_sha256: ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0,
-              runtime_sha256: 2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d }
-          - { slug: linux-arm64, runner: ubuntu-24.04-arm, appimage: aarch64,
-              appimagetool_sha256: f0837e7448a0c1e4e650a93bb3e85802546e60654ef287576f46c71c126a9158,
-              runtime_sha256: 00cbdfcf917cc6c0ff6d3347d59e0ca1f7f45a6df1a428a0d6d8a78664d87444 }
-    steps:
-      # git before the checkout: without it actions/checkout falls back to a tarball, which has no submodules.
-      - run: |
-          apt-get update
-          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends git ca-certificates curl zstd \
-            build-essential pkg-config patchelf file openssl libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev \
-            libxcb1-dev libfreetype-dev libfontconfig-dev libpulse-dev libvulkan-dev
-
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          path: MusicoV4
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          name: engine-js
-          path: MusicoV4/engine-js/build/dist
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          name: ffmpeg-${{ matrix.slug }}
-          path: ffmpeg-packs
-      - name: Unpack the ffmpeg pack
-        run: mkdir -p ffmpeg-build/out && tar -xf "ffmpeg-packs/ffmpeg-${{ matrix.slug }}.tar" -C ffmpeg-build/out
-
-      - name: Install Rust
-        run: |
-          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs |
-            sh -s -- -y --profile minimal --default-toolchain "$RUST_TOOLCHAIN"
-          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
-      # The registry plus target/ trimmed to the registry dependencies, keyed on the toolchain and
-      # Cargo.lock; a new lockfile restores the newest same-target entry. rust-cache drops every crate under
-      # desktopRust/ before the save, the vendored gpui patches included, so those rebuild every run.
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          workspaces: MusicoV4/desktopRust -> target
-          key: ${{ matrix.slug }}
-          cache-bin: false
-          save-if: ${{ env.SAVE_CACHE == 'true' }}
-
-      - id: appimage-tools
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: appimage-tools
-          key: appimage-tools-${{ matrix.appimage }}-${{ env.APPIMAGETOOL_VERSION }}-${{ env.APPIMAGE_RUNTIME_VERSION }}
-      - name: Fetch the AppImage tooling
-        run: |
-          mkdir -p appimage-tools
-          cd appimage-tools
-          [ -f appimagetool ] || curl -fsSL -o appimagetool "https://github.com/AppImage/appimagetool/releases/download/$APPIMAGETOOL_VERSION/appimagetool-${{ matrix.appimage }}.AppImage"
-          [ -f runtime ] || curl -fsSL -o runtime "https://github.com/AppImage/type2-runtime/releases/download/$APPIMAGE_RUNTIME_VERSION/runtime-${{ matrix.appimage }}"
-          printf '%s  appimagetool\n%s  runtime\n' "${{ matrix.appimagetool_sha256 }}" "${{ matrix.runtime_sha256 }}" | sha256sum -c -
-          chmod +x appimagetool
-      - if: steps.appimage-tools.outputs.cache-hit != 'true' && env.SAVE_CACHE == 'true'
-        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: appimage-tools
-          key: ${{ steps.appimage-tools.outputs.cache-primary-key }}
-
-      - name: Restore secrets
-        if: env.HAS_SECRETS == 'true'
-        working-directory: MusicoV4
-        env:
-          SECRETS_PASSPHRASE: ${{ secrets.SECRETS_PASSPHRASE }}
-        run: |
-          bash ./decrypt.sh
-
-      # Runs the packed ffmpeg through the app's process runner: it must start, and its Duration line
-      # (the Library's durations and @size:seconds playlist codes) must keep its formatting. Its debug
-      # build goes outside target/, which the rust cache saves for the release build alone.
-      - name: Check the packed ffmpeg
-        working-directory: MusicoV4/desktopRust
-        run: |
-          export MUSICO_V4_DIR="$GITHUB_WORKSPACE/MusicoV4"
-          export FFMPEG_BUILD_DIR="$GITHUB_WORKSPACE/ffmpeg-build"
-          CARGO_TARGET_DIR="$RUNNER_TEMP/ffmpeg-test" cargo test -p musico-ffmpeg --test duration_format
-
-      - name: Package the .deb and the AppImage
-        working-directory: MusicoV4/desktopRust
-        run: |
-          export MUSICO_V4_DIR="$GITHUB_WORKSPACE/MusicoV4"
-          export FFMPEG_BUILD_DIR="$GITHUB_WORKSPACE/ffmpeg-build"
-          APPIMAGETOOL="$GITHUB_WORKSPACE/appimage-tools/appimagetool" APPIMAGE_RUNTIME="$GITHUB_WORKSPACE/appimage-tools/runtime" \
-            bash tools/package-linux.sh --deb --appimage --out "$GITHUB_WORKSPACE/dist"
-
-      - name: Discard secrets
-        if: always()
-        run: rm -rf MusicoV4/secrets.properties MusicoV4/signing
-
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: ${{ matrix.slug }}-packages
-          path: |
-            dist/*.deb
-            dist/*.AppImage
-          if-no-files-found: error
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: ${{ matrix.slug }}-debug
-          path: dist/debug
-          if-no-files-found: error
-
   # Every module's JVM tests; JUnit aborts any test past 30 s (root build.gradle.kts).
   test:
     needs: ffmpeg-macos
@@ -1141,7 +383,7 @@ jobs:
         with:
           node-version: 22
       # No Gradle cache: a macOS set of its own (~0.8 GB, ~0.6 GB more on each dependency change until the
-      # old one is evicted) would take budget the desktop builds need, and this job is off the critical path.
+      # old one is evicted) would take budget the android builds need, and this job is off the critical path.
       - uses: gradle/actions/setup-gradle@0b6dd653ba04f4f93bf581ec31e66cbd7dcb644d # v4
         with:
           cache-disabled: true
@@ -1161,7 +403,6 @@ jobs:
         run: >-
           bash ./gradlew --continue -Pci=true
           :commonUi:jvmTest
-          :desktopApp:jvmTest
           :download:jvmTest
           :dynamic-engine:jvmTest
           :image-loader:jvmTest
@@ -1254,7 +495,7 @@ jobs:
   # reviewed and published by hand. Off a tag it stops after collecting the files: a dry run of the
   # asset names.
   release:
-    needs: [android, macos, windows-setup, linux, test, compat]
+    needs: [android, test, compat]
     runs-on: ubuntu-24.04
     env:
       # Whether to open secrets.enc (a tag, and the repo has its passphrase); the passphrase itself goes to
@@ -1283,14 +524,6 @@ jobs:
           cp "$(one 'artifacts/android-apks/*-arm64-v8a-release.apk')" "release/Musico-$version-android-arm64.apk"
           cp "$(one 'artifacts/android-apks/*-x86-release.apk')" "release/Musico-$version-android-x86.apk"
           cp "$(one 'artifacts/android-apks/*-x86_64-release.apk')" "release/Musico-$version-android-x86_64.apk"
-          cp "$(one 'artifacts/macos-arm64-dmg/*.dmg')" "release/Musico-$version-macos-arm64.dmg"
-          cp "$(one 'artifacts/macos-x86_64-dmg/*.dmg')" "release/Musico-$version-macos-intel.dmg"
-          cp "$(one 'artifacts/windows-x86_64-setup/*.exe')" "release/Musico-$version-windows-x64-setup.exe"
-          cp "$(one 'artifacts/windows-arm64-setup/*.exe')" "release/Musico-$version-windows-arm64-setup.exe"
-          cp "$(one 'artifacts/linux-x86_64-packages/*.deb')" "release/Musico-$version-linux-x86_64.deb"
-          cp "$(one 'artifacts/linux-arm64-packages/*.deb')" "release/Musico-$version-linux-arm64.deb"
-          cp "$(one 'artifacts/linux-x86_64-packages/*.AppImage')" "release/Musico-$version-linux-x86_64.AppImage"
-          cp "$(one 'artifacts/linux-arm64-packages/*.AppImage')" "release/Musico-$version-linux-arm64.AppImage"
           cp "$(one 'artifacts/js-bundles/engine.*.js')" "$(one 'artifacts/js-bundles/player.*.js')" release/
           (cd release && sha256sum * > SHA256SUMS)
           ls -l release
@@ -1298,7 +531,7 @@ jobs:
       # update-config.json: the releases/engineJs/playerJs entries for the server's App config.
       # The update dialog's notes are an annotated tag's message (git tag -a … -m "notes"); a
       # lightweight tag gives none. The dialog shows 7 lines (UpdateDialog.kt ChangeNotes).
-      # Each platform family gets its own notes: the lines under its "[android]" / "[macos]" / "[windows]" / "[linux]" header; a
+      # Each platform family gets its own notes: the lines under its "[android]" header; a
       # message without headers goes to every family (AGENTS.md "Release flow").
       # The signing keys come from secrets.enc (bundle.signing.* / update.* in secrets.properties).
       - name: Restore secrets
@@ -1307,41 +540,6 @@ jobs:
         env:
           SECRETS_PASSPHRASE: ${{ secrets.SECRETS_PASSPHRASE }}
         run: bash ./decrypt.sh
-
-      # Fetched on every ref, so master saves it for the tags.
-      - id: sentry-cli
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: sentry-cli
-          key: sentry-cli-Linux-x86_64-${{ env.SENTRY_CLI_VERSION }}
-      - name: Fetch sentry-cli
-        run: |
-          set -euo pipefail
-          cli=sentry-cli/sentry-cli
-          mkdir -p sentry-cli
-          [ -f "$cli" ] || curl -fsSL --retry 3 -o "$cli" "https://github.com/getsentry/sentry-cli/releases/download/$SENTRY_CLI_VERSION/sentry-cli-Linux-x86_64"
-          echo "$SENTRY_CLI_SHA256  $cli" | sha256sum -c -
-          chmod +x "$cli"
-      - if: steps.sentry-cli.outputs.cache-hit != 'true' && env.SAVE_CACHE == 'true'
-        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: sentry-cli
-          key: ${{ steps.sentry-cli.outputs.cache-primary-key }}
-
-      # The Rust desktop app's macOS dSYMs and unstripped Linux binaries (its packaging scripts'
-      # <out>/debug), so its panic frames symbolicate with file:line. Windows has none yet.
-      - name: Upload the desktop debug files to Sentry
-        if: env.IS_TAG == 'true'
-        env:
-          SENTRY_ORG: na-6d
-          SENTRY_PROJECT: musico-kmp
-        run: |
-          set -euo pipefail
-          token="$(sed -n 's/^sentry\.auth\.token=//p' MusicoV4/secrets.properties 2>/dev/null | head -n 1)"
-          [ -n "$token" ] || { echo "no sentry.auth.token in secrets.properties" >&2; exit 1; }
-          echo "::add-mask::$token"
-          SENTRY_AUTH_TOKEN="$token" sentry-cli/sentry-cli debug-files upload --type dsym --type elf \
-            artifacts/macos-arm64-debug artifacts/macos-x86_64-debug artifacts/linux-x86_64-debug artifacts/linux-arm64-debug
 
       - name: Build the update config
         if: env.IS_TAG == 'true'
@@ -1358,11 +556,11 @@ jobs:
           else
             : > "$message"
           fi
-          for family in android macos windows linux; do
+          for family in android; do
             awk -v family="$family" '
               /^\[[a-z]+\]$/ {
                 section = substr($0, 2, length($0) - 2)
-                if (section != "android" && section != "macos" && section != "windows" && section != "linux") {
+                if (section != "android") {
                   print "unknown notes section [" section "]" > "/dev/stderr"; exit 1
                 }
                 next
@@ -1413,9 +611,6 @@ jobs:
             echo "$row"
           }
           android="$(links arm64 android-arm64.apk armv7 android-armv7.apk x86_64 android-x86_64.apk x86 android-x86.apk)"
-          macos="$(links 'Apple Silicon' macos-arm64.dmg Intel macos-intel.dmg)"
-          windows="$(links x64 windows-x64-setup.exe arm64 windows-arm64-setup.exe)"
-          linux="$(links 'x86_64 .deb' linux-x86_64.deb 'arm64 .deb' linux-arm64.deb 'x86_64 AppImage' linux-x86_64.AppImage 'arm64 AppImage' linux-arm64.AppImage)"
           cat > "$notes" <<EOF
           > [!CAUTION]
           > **Only install Musico from trusted sources:** [yeasir-rifat.github.io/musico](https://yeasir-rifat.github.io/musico) or [GitHub Releases](https://github.com/yeasir-rifat/musico/releases). Anyone can build a modified copy — bad actors can ship a fake app that steals your Google account credentials when you sign in.
@@ -1423,9 +618,6 @@ jobs:
           | Platform | Download |
           | --- | --- |
           | Android | $android |
-          | macOS | $macos |
-          | Windows | $windows |
-          | Linux | $linux |
 
           EOF
           if [[ "$TAG" != prerelease-* ]]; then

@@ -150,7 +150,7 @@ private fun BoxScope.AccountAvatarFallback(name: String?) {
         if (initial != null) {
             Text(
                 initial.toString(),
-                style = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = DesignColors.OnInk),
+                style = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = DesignColors.OnInk),
             )
         } else {
             Icon(Icons.Filled.Person, null, tint = DesignColors.OnInk)
@@ -173,7 +173,7 @@ private fun AccountCard(account: YtAccountInfo, onSignOut: () -> Unit, onSwitchA
         Column(Modifier.weight(1f)) {
             Text(
                 account.name.orEmpty(),
-                style = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.Bold, color = DesignColors.Ink),
+                style = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Bold, color = DesignColors.Ink),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

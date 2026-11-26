@@ -58,7 +58,7 @@ internal fun VoiceMicButton(
             .clip(CircleShape)
             .background(if (listening) accent else DesignColors.FieldPill)
             .a11yActionLabel(stringResource(Res.string.cd_voice_search))
-            .clickable(role = Role.Button, onClick = onClick),
+            .bounceClickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(Icons.Default.Mic, null, Modifier.size(24.dp), tint = if (listening) Color.White else DesignColors.Ink)

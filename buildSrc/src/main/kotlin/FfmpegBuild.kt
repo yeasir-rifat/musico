@@ -22,7 +22,7 @@ import java.io.File
  * paste `LD_LIBRARY_PATH` when exec-ing the CLI.
  *
  * Consumers that exec the CLI pack the whole directory: the Android apk (per ABI under
- * `lib/<abi>/`) and the desktop app (compose app-resources). Dev `:desktopApp:run` / tests point at
+ * `lib/<abi>/`). Tests point at
  * the staged host CLI via `-Dio.github.yeasirrifat.musico.ffmpeg`.
  */
 object FfmpegBuild {

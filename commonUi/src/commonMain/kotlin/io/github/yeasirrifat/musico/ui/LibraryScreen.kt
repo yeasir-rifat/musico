@@ -935,13 +935,13 @@ private fun CrumbText(label: String, last: Boolean, onClick: () -> Unit) {
     Text(
         label,
         style = TextStyle(
-            fontSize = 12.5.sp,
+            fontSize = 13.sp,
             fontWeight = if (last) FontWeight.Bold else FontWeight.Medium,
             color = if (last) DesignColors.Ink else DesignColors.InkSoft,
         ),
         maxLines = 1,
         modifier = Modifier
-            .clip(RoundedCornerShape(6.dp))
+            .clip(RoundedCornerShape(8.dp))
             .clickable(enabled = !last, onClick = onClick)
             .padding(horizontal = 4.dp, vertical = 4.dp),
     )
@@ -2205,8 +2205,8 @@ private fun LibraryGridCard(
     val contentAlpha = if (dimmed) 0.4f else 1f
     Column(
         Modifier
-            .clip(RoundedCornerShape(10.dp))
-            .clickable(enabled = !dimmed, onClick = onClick)
+            .clip(RoundedCornerShape(12.dp))
+            .bounceClickable(pressedScale = 0.97f, enabled = !dimmed, onClick = onClick)
             .padding(6.dp),
     ) {
         Box(
@@ -2218,10 +2218,10 @@ private fun LibraryGridCard(
                 Modifier
                     .fillMaxSize()
                     .alpha(contentAlpha)
-                    .clip(RoundedCornerShape(10.dp)),
+                    .clip(RoundedCornerShape(12.dp)),
                 contentAlignment = Alignment.Center,
             ) {
-                ArtImage(artUrl, RoundedCornerShape(10.dp)) {
+                ArtImage(artUrl, RoundedCornerShape(12.dp)) {
                     ThumbPlaceholder(icon, 28.dp)
                 }
             }
@@ -2259,7 +2259,7 @@ internal fun DrillDownHeader(title: String, onBack: () -> Unit, trailing: (@Comp
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ActionIcon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.cd_back), hitSize = 32.dp, tint = DesignColors.InkSoft, onClick = onBack)
+        ActionIcon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.cd_back), hitSize = 40.dp, tint = DesignColors.InkSoft, onClick = onBack)
         Text(
             title,
             style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = DesignColors.Ink),
@@ -2303,11 +2303,11 @@ internal fun LibraryThumb(
         badge?.let {
             Text(
                 it,
-                style = TextStyle(fontSize = 9.sp, color = Color.White),
+                style = TextStyle(fontSize = 10.sp, color = Color.White),
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .padding(4.dp)
-                    .background(badgeColor, RoundedCornerShape(3.dp))
+                    .background(badgeColor, RoundedCornerShape(4.dp))
                     .padding(horizontal = 4.dp, vertical = 1.dp),
             )
         }

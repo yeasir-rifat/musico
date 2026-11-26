@@ -272,7 +272,7 @@ private fun PresetMenu(bands: List<Float>, onSelect: (List<Float>) -> Unit) {
                 drawPath(path, chevron, style = Stroke(1.6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
             }
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        AppDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             EQ_PRESETS.forEach { preset ->
                 val selected = preset == match
                 DropdownMenuItem(

@@ -56,7 +56,7 @@ spotless {
 // ---- ffmpeg packs from the sibling ffmpeg-build (see buildSrc/FfmpegBuild.kt) -----------------
 // Registered here rather than per module so the two staging directories have exactly one producer
 // each. Consumers depend on the one they need: :androidApp and :kmpFfmpeg's device tests on the
-// android ABI packs, :desktopApp's run and tests on the host pack (CLI + the same libav DSOs).
+// android ABI packs, jvm tests on the host pack (CLI + the same libav DSOs).
 fun Project.registerFfmpegSync(name: String, packs: Map<String, String>, dir: File, what: String) =
     tasks.register<SyncFfmpeg>(name) {
         group = "build setup"
@@ -71,7 +71,7 @@ registerFfmpegSync(
     "syncFfmpegHost",
     listOfNotNull(FfmpegBuild.hostSlug()).associateBy { "" },
     FfmpegBuild.hostDir(project),
-    "the host ffmpeg pack (CLI + libav) the desktop app ships and the tests exec",
+    "the host ffmpeg pack (CLI + libav) the tests exec",
 )
 
 registerFfmpegSync(
@@ -97,15 +97,13 @@ tasks.matching { it.name == "clean" }.configureEach {
 }
 
 // ONE command refreshes everything derived from the engine-js bundle after a source edit or a
-// engineJsVersion / playerJsVersion bump: build the bundles, restage the Android asset + desktop jar
-// resource, and regenerate the embedded consts + their versions. (Consumers also pull all of this on
+// engineJsVersion / playerJsVersion bump: build the bundles, restage the Android asset, and regenerate the embedded consts + their versions. (Consumers also pull all of this on
 // their own builds — this exists so `./gradlew syncEngineJs` refreshes every copy in one go.)
 tasks.register("syncEngineJs") {
     dependsOn(
         ":engine-js:closureJs",
         ":engine-js:closurePlayerJs",
         ":androidApp:copyEngineJs",
-        ":desktopApp:stageEngineJs",
         ":dynamic-engine:generateEngineJsBundleKt",
         ":dynamic-engine:generateEnginePlayerJsBundleKt",
     )

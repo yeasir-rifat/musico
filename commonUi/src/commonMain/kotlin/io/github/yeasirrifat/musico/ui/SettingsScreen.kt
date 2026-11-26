@@ -295,7 +295,7 @@ private fun AudioFocusRow(graph: AppGraph) {
                 modifier = Modifier.padding(top = DesignSpacing.Space2),
             )
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        AppDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             AudioFocusOptions.forEach { (value, label) ->
                 DropdownMenuItem(
                     text = { Text(stringResource(label)) },
@@ -564,7 +564,7 @@ private fun ThemeRow(current: String, onSelect: (String) -> Unit) {
                 stringResource((ThemeOptions.firstOrNull { it.first == current } ?: ThemeOptions.first()).second),
                 style = TextStyle(fontSize = 13.sp, color = DesignColors.InkSecondary),
             )
-            DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            AppDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
                 ThemeOptions.forEach { (value, label) ->
                     DropdownMenuItem(text = { Text(stringResource(label)) }, onClick = { onSelect(value); open = false })
                 }

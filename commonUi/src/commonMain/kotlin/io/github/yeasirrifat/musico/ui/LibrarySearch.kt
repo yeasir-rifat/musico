@@ -149,7 +149,7 @@ private fun LibrarySearchContent(
                         item(span = { GridItemSpan(maxLineSpan) }) {
                             Text(
                                 stringResource(Res.string.library_search_online, query),
-                                style = TextStyle(fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = DesignColors.Accent),
+                                style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = DesignColors.Accent),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clickable { onSearchOnline(query) }

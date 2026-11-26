@@ -440,7 +440,7 @@ private fun DetailsHeader(state: VideoDetailsState, details: YtVideoDetails, onO
         verticalArrangement = Arrangement.spacedBy(DesignSpacing.Space16),
     ) {
         details.title?.let {
-            Text(it, style = androidx.compose.ui.text.TextStyle(fontSize = 17.sp, fontWeight = FontWeight.Bold, color = DesignColors.InkStrong))
+            Text(it, style = androidx.compose.ui.text.TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Bold, color = DesignColors.InkStrong))
         }
         if (details.factoids.isNotEmpty()) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(DesignSpacing.Space8)) {
@@ -796,7 +796,7 @@ private fun OwnCommentMenu(state: VideoDetailsState, comment: YtComment) {
     var open by remember { mutableStateOf(false) }
     Box {
         ActionIcon(Icons.Default.MoreVert, stringResource(Res.string.cd_more), tint = DesignColors.InkSecondary) { open = true }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        AppDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             if (comment.editToken != null) {
                 DropdownMenuItem(
                     text = { Text(stringResource(Res.string.video_details_edit)) },

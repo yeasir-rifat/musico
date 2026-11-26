@@ -989,9 +989,10 @@ private fun FeedSortMenu(options: List<YtChip>, modifier: Modifier = Modifier, o
                 )
             }
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            options.forEach { option ->
+        AppDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            options.forEachIndexed { index, option ->
                 DropdownMenuItem(
+                    modifier = Modifier.menuHairline(index < options.lastIndex),
                     text = { Text(option.title) },
                     leadingIcon = {
                         if (option.selected) {

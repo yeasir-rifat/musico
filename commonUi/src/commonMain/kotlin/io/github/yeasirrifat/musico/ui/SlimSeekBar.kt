@@ -1,5 +1,9 @@
 package io.github.yeasirrifat.musico.ui
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -25,6 +29,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -94,6 +99,14 @@ fun SlimSeekBar(
     var dragging by remember { mutableStateOf<Float?>(null) }
     val shown = (dragging ?: fraction).coerceIn(0f, 1f)
     val buffered = bufferedFraction.coerceIn(0f, 1f)
+    // While scrubbing the thumb swells and the track thickens, so the finger never hides what it is moving.
+    val scrubbing = dragging != null
+    val thumbScale by animateFloatAsState(
+        if (scrubbing) 1.5f else 1f,
+        spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+        label = "seekThumb",
+    )
+    val shownTrack by animateDpAsState(if (scrubbing) trackHeight + 2.dp else trackHeight, label = "seekTrack")
     val seek = rememberUpdatedState(onSeek)
     val scrub = rememberUpdatedState(onScrub)
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
@@ -149,8 +162,8 @@ fun SlimSeekBar(
         Box(
             Modifier
                 .fillMaxWidth()
-                .height(trackHeight)
-                .clip(RoundedCornerShape(trackHeight / 2))
+                .height(shownTrack)
+                .clip(RoundedCornerShape(shownTrack / 2))
                 .background(trackColor)
                 .drawWithContent {
                     drawContent()
@@ -178,6 +191,10 @@ fun SlimSeekBar(
             Modifier
                 .offset { IntOffset((shown * (widthPx - thumbSize.toPx())).roundToInt().coerceAtLeast(0), 0) }
                 .size(thumbSize)
+                .graphicsLayer {
+                    scaleX = thumbScale
+                    scaleY = thumbScale
+                }
                 .then(
                     if (focused) {
                         Modifier.drawBehind { drawCircle(thumbColor.copy(alpha = 0.3f), size.minDimension / 2 + FocusRing.toPx()) }

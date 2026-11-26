@@ -125,7 +125,7 @@ fun ElevatedBarDialog(
                         ) {
                             Text(
                                 title,
-                                style = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.Bold, color = DesignColors.Ink),
+                                style = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Bold, color = DesignColors.Ink),
                                 modifier = Modifier
                                     .weight(1f)
                                     .semantics { heading() }

@@ -33,8 +33,8 @@ kotlin {
     sourceSets {
         /**
          * The shared Compose Multiplatform app UI (design/: drawer + Discover tabs + search +
-         * now-playing + persistent mini-player). Pure common — the platform shells (:desktopApp,
-         * :androidApp) build the AppGraph and inject the platform PlayerSurface composable; nothing
+         * now-playing + persistent mini-player). Pure common — the platform shells (:androidApp,
+         * :iosAppKotlin) build the AppGraph and inject the platform PlayerSurface composable; nothing
          * platform-specific lives here. iOS reuses this verbatim when its shell lands.
          */
         val commonMain by getting {
