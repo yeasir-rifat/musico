@@ -3,7 +3,7 @@ name: android-only
 # Builds only the Android APKs (no macOS / Windows / Linux / tests / release). Run it by hand:
 # GitHub → Actions → "android-only" → Run workflow. The APKs appear at the bottom of the run page,
 # under Artifacts → android-apks. They are debug-signed (no secrets needed): fine to install and test.
-# ffmpeg is built from the ymusic-io/ffmpeg-build repository (same pinned commit as release.yml) for
+# ffmpeg is built from the yeasir-rifat/ffmpeg-build repository (a fork of ymusic-io/ffmpeg-build) (same pinned commit as release.yml) for
 # all four ABIs. The first run is slow (up to about an hour); later runs reuse the cache until the pinned
 # commit or the NDK changes.
 on:
@@ -14,7 +14,7 @@ permissions:
 
 env:
   # Keep these two equal to FFMPEG_BUILD_REPO / FFMPEG_BUILD_REF in release.yml.
-  FFMPEG_BUILD_REPO: ymusic-io/ffmpeg-build
+  FFMPEG_BUILD_REPO: yeasir-rifat/ffmpeg-build
   FFMPEG_BUILD_REF: 4d2dc9ae0c73dc5f01733f18af070412013a6a93
   NDK_VERSION: 28.2.13676358
   ORG_GRADLE_PROJECT_sentryEnvironment: beta
