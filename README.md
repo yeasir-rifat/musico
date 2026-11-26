@@ -52,7 +52,7 @@ from inside the app; the `.AppImage` runs without installing — `chmod +x Music
 ## Building
 
 Every platform needs **JDK 17+** (CI uses 21), **Node.js** (CI uses 22) and **CMake 3.20+**, plus FFmpeg from
-[ffmpeg-build](https://github.com/yeasir-rifat/ffmpeg-build) checked out next to this repository. The desktop app
+[ffmpeg-build](https://github.com/ymusic-io/ffmpeg-build) checked out next to this repository. The desktop app
 also needs **Rust** and a few system libraries: [`desktopRust/README.md`](desktopRust/README.md).
 
 ```sh
@@ -69,14 +69,14 @@ without a phone or emulator; it is not the desktop app that ships.
 <details>
 <summary><b>FFmpeg</b></summary>
 
-FFmpeg comes from [ffmpeg-build](https://github.com/yeasir-rifat/ffmpeg-build), checked out next to this
+FFmpeg comes from [ffmpeg-build](https://github.com/ymusic-io/ffmpeg-build), checked out next to this
 repository (`../ffmpeg-build`) and built locally — nothing is downloaded. Check out the commit CI builds
 against (`FFMPEG_BUILD_REF` in [`release.yml`](.github/workflows/release.yml)), then build the targets
 you need (its README has the details). A missing build fails with the command that produces it.
 
 ```sh
 # Windows: first `git config --global core.autocrlf false`, or the build scripts break on CRLF
-git clone --recursive --shallow-submodules https://github.com/yeasir-rifat/ffmpeg-build ../ffmpeg-build
+git clone --recursive --shallow-submodules https://github.com/ymusic-io/ffmpeg-build ../ffmpeg-build
 git -C ../ffmpeg-build checkout "$(sed -n 's/^ *FFMPEG_BUILD_REF: //p' .github/workflows/release.yml)"
 
 cd ../ffmpeg-build
