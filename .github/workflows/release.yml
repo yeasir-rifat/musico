@@ -473,7 +473,7 @@ jobs:
       # source context for this build, so crashes from the shipped APKs symbolicate.
       - name: Assemble release APKs
         working-directory: MusicoV4
-        run: ./gradlew -Pproduction=true :androidApp:assembleRelease :engine-js:closureJs :engine-js:closurePlayerJs
+        run: bash ./gradlew -Pproduction=true :androidApp:assembleRelease :engine-js:closureJs :engine-js:closurePlayerJs
       - if: steps.npx-cache.outputs.cache-hit != 'true' && env.SAVE_CACHE == 'true'
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
@@ -546,7 +546,7 @@ jobs:
           path: ~/.npm
           key: ${{ steps.npx.outputs.key }}
       - working-directory: MusicoV4
-        run: ./gradlew -Pproduction=true :engine-js:closureJs :engine-js:closurePlayerJs
+        run: bash ./gradlew -Pproduction=true :engine-js:closureJs :engine-js:closurePlayerJs
       - if: steps.npx-cache.outputs.cache-hit != 'true' && env.SAVE_CACHE == 'true'
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
@@ -1159,7 +1159,7 @@ jobs:
           key: ${{ steps.npx.outputs.key }}
       - working-directory: MusicoV4
         run: >-
-          ./gradlew --continue -Pci=true
+          bash ./gradlew --continue -Pci=true
           :commonUi:jvmTest
           :desktopApp:jvmTest
           :download:jvmTest
@@ -1243,7 +1243,7 @@ jobs:
           cache-read-only: true
       - run: head/compat/overlay.sh host bundles
       - working-directory: host
-        run: ./gradlew :dynamic-engine:jvmTest --tests 'io.github.yeasirrifat.musico.dynamicengine.compat.*' --rerun
+        run: bash ./gradlew :dynamic-engine:jvmTest --tests 'io.github.yeasirrifat.musico.dynamicengine.compat.*' --rerun
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
