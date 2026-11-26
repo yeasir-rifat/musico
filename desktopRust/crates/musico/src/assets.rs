@@ -134,8 +134,8 @@ material_icons! {
     GpsFixed => "filled/gps_fixed",
     /// `Icons.Outlined.OndemandVideo`.
     OndemandVideoOutlined => "outlined/ondemand_video",
-    /// `Icons.Outlined.Librarmusico`.
-    LibrarmusicoOutlined => "outlined/library_music",
+    /// `Icons.Outlined.LibraryMusic`.
+    LibraryMusicOutlined => "outlined/library_music",
     /// `Icons.Outlined.History`.
     HistoryOutlined => "outlined/history",
     /// `Icons.Outlined.FileDownload`.

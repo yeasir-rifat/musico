@@ -467,7 +467,7 @@ jobs:
         working-directory: MusicoV4
         env:
           SECRETS_PASSPHRASE: ${{ secrets.SECRETS_PASSPHRASE }}
-        run: ./decrypt.sh
+        run: bash ./decrypt.sh
 
       # With the decrypted sentry.auth.token the Sentry plugin uploads the ProGuard mapping and
       # source context for this build, so crashes from the shipped APKs symbolicate.
@@ -619,7 +619,7 @@ jobs:
         env:
           SECRETS_PASSPHRASE: ${{ secrets.SECRETS_PASSPHRASE }}
         run: |
-          ./decrypt.sh
+          bash ./decrypt.sh
 
       # Repository secrets (not secrets.enc), as ffmpeg-build's release signing had them:
       #   MACOS_CERT_P12       Developer ID .p12, base64:  base64 -i cert.p12 | pbcopy
@@ -693,14 +693,14 @@ jobs:
           export MUSICO_V4_DIR="$GITHUB_WORKSPACE/MusicoV4"
           export FFMPEG_BUILD_DIR="$GITHUB_WORKSPACE/ffmpeg-build"
           if [ "$IS_TAG" != true ]; then
-            tools/bundle-macos.sh --dmg --out "$GITHUB_WORKSPACE/dist"
+            bash tools/bundle-macos.sh --dmg --out "$GITHUB_WORKSPACE/dist"
             exit 0
           fi
           property() { sed -n "s/^$1=//p" "$MUSICO_V4_DIR/secrets.properties" 2>/dev/null | head -n 1; }
           MUSICO_MAC_APPLE_ID="$(property mac.notarization.appleId)" \
           MUSICO_MAC_APPLE_PASSWORD="$(property mac.notarization.password)" \
           MUSICO_MAC_TEAM_ID="$(property mac.notarization.teamId)" \
-            tools/bundle-macos.sh --release --out "$GITHUB_WORKSPACE/dist"
+            bash tools/bundle-macos.sh --release --out "$GITHUB_WORKSPACE/dist"
 
       - name: Discard secrets
         if: always()
@@ -848,7 +848,7 @@ jobs:
         env:
           SECRETS_PASSPHRASE: ${{ secrets.SECRETS_PASSPHRASE }}
         run: |
-          ./decrypt.sh
+          bash ./decrypt.sh
 
       # Runs the packed ffmpeg through the app's process runner: it must start, and its Duration line
       # (the Library's durations and @size:seconds playlist codes) must keep its formatting. Its debug
@@ -880,7 +880,7 @@ jobs:
           set -euo pipefail
           export MUSICO_V4_DIR="$GITHUB_WORKSPACE/MusicoV4"
           export FFMPEG_BUILD_DIR="$GITHUB_WORKSPACE/ffmpeg-build"
-          PATH="$(cygpath -u "$MINGW_HOME")/bin:$PATH" tools/package-windows.sh --out "$GITHUB_WORKSPACE/dist"
+          PATH="$(cygpath -u "$MINGW_HOME")/bin:$PATH" bash tools/package-windows.sh --out "$GITHUB_WORKSPACE/dist"
 
       - name: Discard secrets
         if: always()
@@ -975,7 +975,7 @@ jobs:
             out="$GITHUB_WORKSPACE/dist/$arch"
             mkdir -p "$out"
             mv "$GITHUB_WORKSPACE/apps/windows-$arch-app" "$out/Musico"
-            tools/package-windows.sh --setup-only --arch "$arch" --out "$out"
+            bash tools/package-windows.sh --setup-only --arch "$arch" --out "$out"
           done
 
       - name: Verify the signatures
@@ -1082,7 +1082,7 @@ jobs:
         env:
           SECRETS_PASSPHRASE: ${{ secrets.SECRETS_PASSPHRASE }}
         run: |
-          ./decrypt.sh
+          bash ./decrypt.sh
 
       # Runs the packed ffmpeg through the app's process runner: it must start, and its Duration line
       # (the Library's durations and @size:seconds playlist codes) must keep its formatting. Its debug
@@ -1100,7 +1100,7 @@ jobs:
           export MUSICO_V4_DIR="$GITHUB_WORKSPACE/MusicoV4"
           export FFMPEG_BUILD_DIR="$GITHUB_WORKSPACE/ffmpeg-build"
           APPIMAGETOOL="$GITHUB_WORKSPACE/appimage-tools/appimagetool" APPIMAGE_RUNTIME="$GITHUB_WORKSPACE/appimage-tools/runtime" \
-            tools/package-linux.sh --deb --appimage --out "$GITHUB_WORKSPACE/dist"
+            bash tools/package-linux.sh --deb --appimage --out "$GITHUB_WORKSPACE/dist"
 
       - name: Discard secrets
         if: always()
@@ -1205,7 +1205,7 @@ jobs:
       - id: tags
         env:
           COMPAT_SPREAD: 5
-        run: echo "tags=$(compat/tags.sh --json)" >> "$GITHUB_OUTPUT"
+        run: echo "tags=$(bash compat/tags.sh --json)" >> "$GITHUB_OUTPUT"
 
   compat:
     needs: [engine-js, compat-tags]
@@ -1241,7 +1241,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@0b6dd653ba04f4f93bf581ec31e66cbd7dcb644d # v4
         with:
           cache-read-only: true
-      - run: head/compat/overlay.sh host bundles
+      - run: bash head/compat/overlay.sh host bundles
       - working-directory: host
         run: bash ./gradlew :dynamic-engine:jvmTest --tests 'io.github.yeasirrifat.musico.dynamicengine.compat.*' --rerun
       - if: always()
@@ -1306,7 +1306,7 @@ jobs:
         working-directory: MusicoV4
         env:
           SECRETS_PASSPHRASE: ${{ secrets.SECRETS_PASSPHRASE }}
-        run: ./decrypt.sh
+        run: bash ./decrypt.sh
 
       # Fetched on every ref, so master saves it for the tags.
       - id: sentry-cli

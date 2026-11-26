@@ -36,7 +36,7 @@ import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Librarmusico
+import androidx.compose.material.icons.outlined.LibraryMusic
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.OndemandVideo
 import androidx.compose.material.icons.outlined.Palette
@@ -173,7 +173,7 @@ import kotlin.math.roundToInt
 enum class AppSection(val key: String, val label: StringResource, val icon: ImageVector, val group: Int) {
     Discover("discover", Res.string.section_discover, Icons.Outlined.OndemandVideo, 0),
     YtMusic("ytmusic", Res.string.section_yt_music, Icons.Default.PlayCircleOutline, 0),
-    Library("library", Res.string.section_library, Icons.Outlined.Librarmusico, 0),
+    Library("library", Res.string.section_library, Icons.Outlined.LibraryMusic, 0),
     PlayAgain("play_again", Res.string.section_play_again, Icons.Outlined.History, 1),
     Downloads("downloads", Res.string.section_downloads, Icons.Outlined.FileDownload, 1),
     Settings("settings", Res.string.section_settings, Icons.Outlined.Settings, 1),

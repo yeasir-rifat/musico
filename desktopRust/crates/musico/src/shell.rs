@@ -213,7 +213,7 @@ impl Section {
         match self {
             Section::Discover => Icon::new(MaterialIcon::OndemandVideoOutlined),
             Section::YtMusic => Icon::new(MaterialIcon::PlayCircleOutline),
-            Section::Library => Icon::new(MaterialIcon::LibrarmusicoOutlined),
+            Section::Library => Icon::new(MaterialIcon::LibraryMusicOutlined),
             Section::PlayAgain => Icon::new(MaterialIcon::HistoryOutlined),
             Section::Downloads => Icon::new(MaterialIcon::FileDownloadOutlined),
             Section::Settings => Icon::new(MaterialIcon::SettingsOutlined),
