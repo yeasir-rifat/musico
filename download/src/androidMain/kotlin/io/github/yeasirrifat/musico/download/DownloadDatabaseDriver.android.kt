@@ -1,0 +1,10 @@
+package io.github.yeasirrifat.musico.download
+
+import android.content.Context
+import app.cash.sqldelight.db.SqlDriver
+import app.cash.sqldelight.driver.android.AndroidSqliteDriver
+import io.github.yeasirrifat.musico.download.db.DownloadDatabase
+
+/** Android [SqlDriver] for the download queue (create-if-new, migrate-if-older). Null [name] = in-memory. */
+fun downloadDatabaseAndroidDriver(context: Context, name: String? = "downloads.db"): SqlDriver =
+    AndroidSqliteDriver(schema = DownloadDatabase.Schema, context = context, name = name)

@@ -1,0 +1,14 @@
+[package]
+name = "musico-history"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+rusqlite.workspace = true
+serde_json.workspace = true
+musico-common = { path = "../musico-common" }
+
+[lints]
+workspace = true

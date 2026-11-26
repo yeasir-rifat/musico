@@ -1,0 +1,7 @@
+MusicoLegacy/
+temp/
+build/
+**/build/
+**/node_modules/
+musico-android/
+quickjs/native/quickjs/
