@@ -71,6 +71,11 @@
     <string name="section_donate">Donate</string>
     <string name="section_telegram">Telegram announcements</string>
     <string name="section_feedback">Feedback</string>
+    <string name="section_dev_info">Dev. Info.</string>
+    <string name="dev_info_website">Website</string>
+    <string name="dev_info_source">Source code</string>
+    <string name="dev_info_email">Email</string>
+    <string name="dev_info_telegram">Telegram</string>
     <string name="coming_soon">%1$s — coming in a later milestone</string>
 
     <!-- Discover tabs -->

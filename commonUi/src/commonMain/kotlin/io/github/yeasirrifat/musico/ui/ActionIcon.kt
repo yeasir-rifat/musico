@@ -35,7 +35,7 @@ fun ActionIcon(
     ActionIconBox(
         modifier,
         Modifier.a11yActionLabel(contentDescription)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+            .bounceClickable(enabled = enabled, role = Role.Button, pressedScale = 0.88f, onClick = onClick),
         hitSize,
     ) {
         Icon(icon, null, Modifier.size(iconSize), tint = tint)
@@ -56,7 +56,7 @@ fun ActionIcon(
     ActionIconBox(
         modifier,
         Modifier.a11yActionLabel(contentDescription)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+            .bounceClickable(enabled = enabled, role = Role.Button, pressedScale = 0.88f, onClick = onClick),
         hitSize,
     ) {
         Icon(painter, null, Modifier.size(iconSize), tint = tint)
@@ -79,10 +79,10 @@ fun ToggleActionIcon(
     ActionIconBox(
         modifier,
         Modifier.a11yActionLabel(contentDescription)
-            .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange),
+            .bounceToggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange),
         hitSize,
     ) {
-        Icon(icon, null, Modifier.size(iconSize), tint = tint)
+        Icon(icon, null, Modifier.size(iconSize).popOnChecked(checked), tint = tint)
     }
 }
 

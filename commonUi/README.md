@@ -8,6 +8,12 @@ The shared Compose Multiplatform app UI (jvm + android; iOS later).
   (live suggestions, paged results) over `:dynamic-engine`'s `yt` task methods; LibraryScreen over `:media-store`
   flows; the persistent mini-player + full Now Playing (transport, sleep timer, capability selectors, queue).
 
+- **Fonts** — English is Lato (Thin/Light/Regular/Bold/Black), Bengali is Hind Siliguri (Light–Bold), both OFL, in
+  `composeResources/font/` (run `tools/fetch-fonts.sh` to download them). `Fonts.kt` builds the families, `MusicoTheme`
+  puts Lato on every Material text style, and `ui.Text` (a drop-in for Material's `Text` — import it, not
+  `androidx.compose.material3.Text`) switches to Hind Siliguri for strings containing Bengali characters, because Compose
+  does not fall back between app font families per glyph.
+
 - **Now Playing layouts** — a tall window stacks video, controls and queue; a wide one puts the queue in a side
   pane, but only from `SideBySideMinWidth`, below which the pane would out-size the video and the layout stacks
   (video height capped so the list stays usable).

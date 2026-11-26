@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -22,7 +23,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalDrawerSheet
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -47,6 +47,7 @@ import io.github.yeasirrifat.musico.ui.resources.app_name
 import io.github.yeasirrifat.musico.ui.resources.badge_premium
 import io.github.yeasirrifat.musico.ui.resources.update_check
 import io.github.yeasirrifat.musico.ui.resources.musico_logo_square
+import io.github.yeasirrifat.musico.ui.resources.musico_logo_transparent
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -65,14 +66,36 @@ internal fun AppLogo(size: Dp, modifier: Modifier = Modifier) {
     )
 }
 
+/** The logo with no background and no clip, for the black drawer header. */
+@Composable
+internal fun DrawerLogo(size: Dp, modifier: Modifier = Modifier) {
+    Image(
+        painterResource(Res.drawable.musico_logo_transparent),
+        contentDescription = null,
+        modifier = modifier.size(size),
+    )
+}
+
 /** The sections the app's navigation lists, on both the drawer and the rail. */
 internal fun listedSections(showCatalogue: Boolean, guest: Boolean, showDonate: Boolean): List<AppSection> =
     AppSection.entries
         .filter { it != AppSection.Catalogue || showCatalogue }
         .filter { it != AppSection.PlayAgain } // removed from the sidebar (Rewind/Play again)
-        .filter { it != AppSection.Donate || showDonate }
+        .filter { it != AppSection.Donate } // removed from the sidebar
+        .filter { it != AppSection.Telegram } // removed from the sidebar
+        .filter { it != AppSection.Feedback } // replaced by Dev. Info.
 
-/** The navigation drawer (design/final/drawer.html): brand header + three nav sections. */
+/** Everything behind the open drawer is dimmed by this (light: the page stays readable). */
+internal val DrawerScrim = Color.Black.copy(alpha = 0.45f)
+
+private val DrawerBlack = Color.Black
+private val DrawerText = Color.White
+private val DrawerIcon = Color(0xFFE6E6E6)
+private val DrawerMuted = Color(0xFF9A9A9A)
+private val DrawerDivider = Color(0xFF1C1C1C)
+private val DrawerActiveText = Color(0xFFFF0000)
+
+/** The navigation drawer: pure-black AMOLED sheet, brand header, one evenly spaced list of sections. */
 @Composable
 fun AppDrawer(
     section: AppSection,
@@ -96,7 +119,7 @@ fun AppDrawer(
 ) {
     ModalDrawerSheet(
         modifier = Modifier.offset(x = -startInset).width(DrawerSheetWidth + startInset),
-        drawerContainerColor = DesignColors.Surface,
+        drawerContainerColor = DrawerBlack,
         drawerShape = RoundedCornerShape(0.dp),
         windowInsets = WindowInsets(0),
     ) {
@@ -104,26 +127,21 @@ fun AppDrawer(
             val updateStatus = updates?.status?.collectAsStateWithLifecycle()?.value
             val updateWaiting = updateStatus is AppUpdateStatus.Offered
             DrawerHeader(appVersion, premium, onCheckUpdate, updateWaiting, websiteUrl)
-            HorizontalDivider(color = DesignColors.Divider)
+            HorizontalDivider(color = DrawerDivider)
             val listed = listedSections(showCatalogue, guest, showDonate)
             // Keyed on open: Material3's drawer keeps its content composed while closed.
             val activeItemFocus = remember { FocusRequester() }
             LaunchedEffect(open) {
                 if (open && section in listed) activeItemFocus.requestFocus()
             }
-            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).listKeyboardNavigation().padding(vertical = 8.dp)) {
-                listed
-                    .groupBy { it.group }
-                    .entries
-                    .forEachIndexed { index, (_, sections) ->
-                        if (index > 0) {
-                            HorizontalDivider(color = DesignColors.Divider, modifier = Modifier.padding(vertical = 4.dp))
-                        }
-                        sections.forEach { s ->
-                            val active = s == section
-                            DrawerItem(s, active = active, focusRequester = if (active) activeItemFocus else null) { onSelect(s) }
-                        }
-                    }
+            Column(
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).listKeyboardNavigation().padding(vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(DrawerItemGap),
+            ) {
+                listed.forEach { s ->
+                    val active = s == section
+                    DrawerItem(s, active = active, focusRequester = if (active) activeItemFocus else null, onDark = true) { onSelect(s) }
+                }
             }
         }
     }
@@ -131,29 +149,25 @@ fun AppDrawer(
 
 @Composable
 private fun DrawerHeader(appVersion: String?, premium: Boolean, onCheckUpdate: (() -> Unit)?, updateWaiting: Boolean, websiteUrl: String) {
-    Column(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 13.dp)) {
+    Column(Modifier.fillMaxWidth().padding(start = 24.dp, end = 20.dp, top = 28.dp, bottom = 16.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            AppLogo(46.dp)
-            Column {
+            DrawerLogo(56.dp)
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         stringResource(Res.string.app_name),
-                        style = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = DesignColors.InkStrong),
+                        style = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = DrawerText),
                     )
                     if (premium) {
                         PremiumBadge()
                     }
                 }
                 appVersion?.let {
-                    Text(
-                        it,
-                        style = TextStyle(fontSize = 11.sp, color = DesignColors.InkFaint),
-                        modifier = Modifier.padding(top = 4.dp),
-                    )
+                    Text(it, style = TextStyle(fontSize = 12.sp, color = DrawerMuted))
                 }
             }
         }
-        DrawerLinks(onCheckUpdate, updateWaiting, websiteUrl)
+        DrawerLinks(onCheckUpdate, updateWaiting, websiteUrl, onDark = true)
     }
 }
 
@@ -176,33 +190,34 @@ internal fun PremiumBadge() {
 
 /** Text links under the logo, as in MusicoLegacy's drawer header; accent and a trailing dot while an update is waiting. */
 @Composable
-internal fun DrawerLinks(onCheckUpdate: (() -> Unit)?, updateWaiting: Boolean, websiteUrl: String) {
+internal fun DrawerLinks(onCheckUpdate: (() -> Unit)?, updateWaiting: Boolean, websiteUrl: String, onDark: Boolean = false) {
     val uriHandler = LocalUriHandler.current
-    Column(Modifier.padding(top = DesignSpacing.Space8)) {
+    Column(Modifier.padding(top = DesignSpacing.Space16)) {
         if (onCheckUpdate != null) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                HeaderLink(stringResource(Res.string.update_check), highlighted = updateWaiting, onClick = onCheckUpdate)
+                HeaderLink(stringResource(Res.string.update_check), highlighted = updateWaiting, onDark = onDark, onClick = onCheckUpdate)
                 if (updateWaiting) {
                     Box(Modifier.size(DesignSpacing.Space8).background(DesignColors.Accent, CircleShape))
                 }
             }
         }
-        HeaderLink("yeasir-rifat.github.io/musico") { uriHandler.openUri(websiteUrl) }
+        HeaderLink("yeasir-rifat.github.io/musico", onDark = onDark) { uriHandler.openUri(websiteUrl) }
     }
 }
 
 @Composable
-private fun HeaderLink(text: String, highlighted: Boolean = false, onClick: () -> Unit) {
+private fun HeaderLink(text: String, highlighted: Boolean = false, onDark: Boolean = false, onClick: () -> Unit) {
+    val rest = if (onDark) DrawerMuted else DesignColors.InkSecondary
     Text(
         text,
         style = TextStyle(
             fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
-            color = if (highlighted) DesignColors.Accent else DesignColors.InkSecondary,
+            color = if (highlighted) DesignColors.Accent else rest,
         ),
         modifier = Modifier
             .clip(RoundedCornerShape(DesignSpacing.Space4))
-            .clickable(onClick = onClick)
+            .bounceClickable(pressedScale = 0.97f, onClick = onClick)
             .padding(DesignSpacing.Space4),
     )
 }
@@ -213,23 +228,61 @@ internal fun DrawerItem(
     active: Boolean,
     focusRequester: FocusRequester? = null,
     iconStart: Dp = DrawerIconStart,
+    onDark: Boolean = false,
     onClick: () -> Unit,
-) = DrawerRow(section.icon, stringResource(section.label), active, focusRequester, iconStart, onClick)
+) = DrawerRow(section.icon, section.hasBrandIcon, stringResource(section.label), active, focusRequester, iconStart, onDark, onClick)
 
 @Composable
 private fun DrawerRow(
     icon: ImageVector,
+    brandIcon: Boolean,
     label: String,
     active: Boolean,
     focusRequester: FocusRequester?,
     iconStart: Dp,
+    onDark: Boolean,
     onClick: () -> Unit,
 ) {
-    val scheme = androidx.compose.material3.MaterialTheme.colorScheme
     val focusMod = if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier
+    if (onDark) {
+        // Every row: same 48dp height, same icon slot, same start; only the label turns red when selected.
+        Box(
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp).then(focusMod)
+                .clip(RoundedCornerShape(12.dp))
+                .bounceClickable(pressedScale = 0.97f, onClick = onClick)
+                .semantics { selected = active },
+        ) {
+            Row(
+                Modifier.fillMaxWidth().height(DrawerItemHeight).padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(20.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.size(DrawerIconSize), contentAlignment = Alignment.Center) {
+                    Icon(
+                        icon,
+                        null,
+                        Modifier.size(DrawerIconSize),
+                        tint = if (brandIcon) Color.Unspecified else DrawerIcon,
+                    )
+                }
+                Text(
+                    label,
+                    style = TextStyle(
+                        fontSize = 15.sp,
+                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                        color = if (active) DrawerActiveText else DrawerText,
+                    ),
+                    maxLines = 1,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+        return
+    }
+    val scheme = androidx.compose.material3.MaterialTheme.colorScheme
     Box(
         Modifier.fillMaxWidth().then(focusMod)
-            .clickable(onClick = onClick)
+            .bounceClickable(pressedScale = 0.97f, onClick = onClick)
             .semantics { selected = active }
             .background(if (active) scheme.primaryContainer else Color.Transparent),
     ) {
@@ -250,7 +303,7 @@ private fun DrawerRow(
                 icon,
                 null,
                 Modifier.size(DrawerIconSize),
-                tint = if (active) scheme.onPrimaryContainer else DesignColors.Ink,
+                tint = if (brandIcon) Color.Unspecified else if (active) scheme.onPrimaryContainer else DesignColors.Ink,
             )
             val labelStyle = when {
                 active -> TextStyle(fontSize = 14.5.sp, fontWeight = FontWeight.ExtraBold, color = scheme.onPrimaryContainer)
@@ -264,3 +317,5 @@ private fun DrawerRow(
 private val DrawerSheetWidth = 300.dp
 internal val DrawerIconSize = DesignSpacing.Space24
 private val DrawerIconStart = 20.dp
+private val DrawerItemHeight = 48.dp
+private val DrawerItemGap = 4.dp

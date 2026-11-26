@@ -40,9 +40,9 @@ internal fun AppNavigationDrawer(
     content: @Composable () -> Unit,
 ) {
     if (platformUsesTouch) {
-        ModalNavigationDrawer(drawerContent = drawerContent, modifier = modifier, drawerState = drawerState, content = content)
+        ModalNavigationDrawer(drawerContent = drawerContent, modifier = modifier, drawerState = drawerState, scrimColor = DrawerScrim, content = content)
     } else {
-        AccessibleModalNavigationDrawer(drawerContent = drawerContent, drawerState = drawerState, modifier = modifier, content = content)
+        AccessibleModalNavigationDrawer(drawerContent = drawerContent, drawerState = drawerState, modifier = modifier, scrimColor = DrawerScrim, content = content)
     }
 }
 

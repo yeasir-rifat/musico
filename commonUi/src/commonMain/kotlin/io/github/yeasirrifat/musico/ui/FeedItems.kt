@@ -38,7 +38,6 @@ import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -264,7 +263,7 @@ fun FeedListItem(
     Row(
         modifier
             .fillMaxWidth()
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .then(if (onClick != null) Modifier.bounceClickable(pressedScale = 0.98f, onClick = onClick) else Modifier)
             .a11yRowLabel(feedItemLabel(item))
             // The trailing inset is the ⋮ button's own touch padding, so the row stops 4dp short of
             // the edge — same as the Library song row, so the two lists' dots align.
@@ -318,7 +317,7 @@ fun FeedGridCard(
     Column(
         modifier
             .clip(RoundedCornerShape(12.dp))
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .then(if (onClick != null) Modifier.bounceClickable(pressedScale = 0.98f, onClick = onClick) else Modifier)
             .a11yRowLabel(feedItemLabel(item))
             .padding(inset),
     ) {
@@ -391,7 +390,7 @@ private fun ChannelGridCard(
     Box(
         modifier
             .clip(RoundedCornerShape(12.dp))
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .then(if (onClick != null) Modifier.bounceClickable(pressedScale = 0.98f, onClick = onClick) else Modifier)
             .a11yRowLabel(feedItemLabel(item))
             .padding(inset),
     ) {

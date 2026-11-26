@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.LibraryMusic
 import androidx.compose.material.icons.outlined.MusicNote
@@ -54,7 +55,6 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
-import androidx.compose.material3.Text
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
@@ -171,12 +171,13 @@ import kotlin.math.roundToInt
 /** [id] is persisted (the section a restart resumes): stable, never reused, independent of entry order. */
 /** [key] is what a restart resumes by: fixed, shared with the Rust app, never renamed. */
 enum class AppSection(val key: String, val label: StringResource, val icon: ImageVector, val group: Int) {
-    Discover("discover", Res.string.section_discover, Icons.Outlined.OndemandVideo, 0),
-    YtMusic("ytmusic", Res.string.section_yt_music, Icons.Default.PlayCircleOutline, 0),
+    Discover("discover", Res.string.section_discover, YoutubeBrandIcon, 0),
+    YtMusic("ytmusic", Res.string.section_yt_music, YoutubeMusicBrandIcon, 0),
     Library("library", Res.string.section_library, Icons.Outlined.LibraryMusic, 0),
     PlayAgain("play_again", Res.string.section_play_again, Icons.Outlined.History, 1),
     Downloads("downloads", Res.string.section_downloads, Icons.Outlined.FileDownload, 1),
     Settings("settings", Res.string.section_settings, Icons.Outlined.Settings, 1),
+    DevInfo("dev_info", Res.string.section_dev_info, Icons.Outlined.Info, 1),
     Catalogue("catalogue", Res.string.section_catalogue, Icons.Outlined.Palette, 1),
     Donate("donate", Res.string.section_donate, Icons.Outlined.FavoriteBorder, 2),
     Telegram("telegram", Res.string.section_telegram, TelegramIcon, 2),
@@ -1263,6 +1264,7 @@ private fun AppRoot(
                                                     signedIn = signedIn,
                                                     onLogin = openLogin,
                                                 )
+                                                AppSection.DevInfo -> DevInfoScreen(graph, AppLinks(config))
                                                 AppSection.Feedback -> FeedbackScreen(graph, onDismiss = { onSection(AppSection.Discover) })
                                                 AppSection.Catalogue ->
                                                     if (catalogue != null) catalogue() else ComingSoon(section)

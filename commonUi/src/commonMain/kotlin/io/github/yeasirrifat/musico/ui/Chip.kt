@@ -56,6 +56,7 @@ internal fun ChipTapArea(
     Box(modifier.bleed(0.dp, ChipTapOverhang), propagateMinConstraints = true) {
         Box(
             Modifier
+                .pressScale(interactionSource, 0.95f)
                 .clickable(interactionSource, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
                 .then(if (selected != null) Modifier.semantics { this.selected = selected } else Modifier)
                 .padding(vertical = ChipTapOverhang),

@@ -30,7 +30,6 @@ import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -229,7 +228,7 @@ private fun BarPlayPause(coordinator: PlaybackCoordinator, status: PlaybackStatu
             .a11yActionLabel(stringResource(if (pause) Res.string.cd_pause else Res.string.cd_play)),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(if (pause) Icons.Default.Pause else Icons.Default.PlayArrow, null, Modifier.size(BarSmallIcon), tint = DesignColors.OnInk)
+        GlyphSwap(pause) { p -> Icon(if (p) Icons.Default.Pause else Icons.Default.PlayArrow, null, Modifier.size(BarSmallIcon), tint = DesignColors.OnInk) }
     }
 }
 

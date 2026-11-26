@@ -19,7 +19,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -238,11 +237,6 @@ private fun SoundRow(graph: AppGraph, speed: Boolean) {
                 stringResource(if (speed) Res.string.sound_speed else Res.string.sound_eq),
                 style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = DesignColors.Ink),
             )
-            Text(
-                stringResource(if (speed) Res.string.settings_speed_hint else Res.string.settings_eq_hint),
-                style = TextStyle(fontSize = 12.sp, color = DesignColors.InkSecondary),
-                modifier = Modifier.padding(top = DesignSpacing.Space2),
-            )
         }
     }
     if (open) {
@@ -268,11 +262,6 @@ internal fun ToggleRow(graph: AppGraph, setting: BoolSetting, title: StringResou
             Text(
                 stringResource(title),
                 style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = DesignColors.Ink),
-            )
-            Text(
-                stringResource(hint),
-                style = TextStyle(fontSize = 12.sp, color = DesignColors.InkSecondary),
-                modifier = Modifier.padding(top = DesignSpacing.Space2),
             )
         }
         CompactSwitch(enabled)
@@ -459,11 +448,6 @@ private fun ContentLocaleRow(
             Text(
                 title,
                 style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = DesignColors.Ink),
-            )
-            Text(
-                subtitle,
-                style = TextStyle(fontSize = 12.sp, color = DesignColors.InkSecondary),
-                modifier = Modifier.padding(top = DesignSpacing.Space2),
             )
         }
         Text(

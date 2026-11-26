@@ -1,6 +1,7 @@
 package io.github.yeasirrifat.musico.ui
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -8,6 +9,9 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
@@ -87,7 +91,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
-import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
@@ -128,6 +131,7 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -352,11 +356,13 @@ fun MiniPlayer(
                             stringResource(if (status.showsPause()) Res.string.cd_pause else Res.string.cd_play),
                         ),
                     ) {
-                        Icon(
-                            if (status.showsPause()) Icons.Default.Pause else Icons.Default.PlayArrow,
-                            null,
-                            tint = DesignColors.InkMuted,
-                        )
+                        GlyphSwap(status.showsPause()) { pausing ->
+                            Icon(
+                                if (pausing) Icons.Default.Pause else Icons.Default.PlayArrow,
+                                null,
+                                tint = DesignColors.InkMuted,
+                            )
+                        }
                     }
                     IconButton(
                         onClick = { coordinator.player.skipNext() },
@@ -620,18 +626,44 @@ private fun FullscreenVideo(graph: AppGraph, coordinator: PlaybackCoordinator, o
     var controlsStrip by remember { mutableStateOf<Dp?>(null) }
     // Out here: the overlay leaves composition while hidden, and a reload on every show pops the button in late.
     val sponsorBlock = rememberSponsorBlockState(coordinator)
-    Box(Modifier.fillMaxSize()) {
+    // Pinch like YouTube: spread to zoom the picture until it fills the screen (cropping the bars),
+    // pinch back to return to the fitted picture. Released between the two, it snaps to the nearer.
+    val zoomScope = rememberCoroutineScope()
+    val zoom = remember { Animatable(1f) }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val ratio = status.videoSize?.aspectRatio?.takeIf { it > 0f } ?: (16f / 9f)
+        val screenRatio = if (maxHeight > 0.dp) maxWidth / maxHeight else ratio
+        // Desktop paints the picture in a native underlay a graphics layer cannot scale.
+        val fillZoom = if (fillScreen || desktopLayoutHole || !platformUsesTouch) {
+            1f
+        } else {
+            maxOf(ratio / screenRatio, screenRatio / ratio).coerceIn(1f, 4f)
+        }
+        LaunchedEffect(fillZoom) { zoom.snapTo(zoom.value.coerceIn(1f, fillZoom)) }
         PlayerSurfaceHole(
             player,
             graph.playerSurface,
             current?.displayThumbnailUrl,
-            Modifier.fillMaxSize(),
+            Modifier.fillMaxSize().graphicsLayer {
+                scaleX = zoom.value
+                scaleY = zoom.value
+            },
             fill = fillScreen,
             settings = graph.settings,
         )
         VideoOverlayHost(Modifier.fillMaxSize()) {
             BufferingIndicator(status)
-            AutoHidingOverlay {
+            AutoHidingOverlay(
+                onPinch = if (fillZoom > 1.01f) {
+                    { factor -> zoomScope.launch { zoom.snapTo((zoom.value * factor).coerceIn(1f, fillZoom)) } }
+                } else {
+                    null
+                },
+                onPinchEnd = {
+                    val target = if (zoom.value >= 1f + (fillZoom - 1f) / 2f) fillZoom else 1f
+                    zoomScope.launch { zoom.animateTo(target) }
+                },
+            ) {
                 FullscreenVideoControls(
                     coordinator, status, progress, current,
                     sponsorBlock = sponsorBlock,
@@ -835,7 +867,14 @@ private fun LandscapeNowPlaying(
                         .windowInsetsPadding(WindowInsets.navigationBars),
                 ) {
                     BufferingIndicator(status)
-                    AutoHidingOverlay {
+                    var splitPinch by remember { mutableStateOf(1f) }
+                    AutoHidingOverlay(
+                        onPinch = { splitPinch *= it },
+                        onPinchEnd = {
+                            if (splitPinch > 1.15f) onFullscreen()
+                            splitPinch = 1f
+                        },
+                    ) {
                         VideoOverlayControls(coordinator, status, progress, current, onToggleFullscreen = onFullscreen)
                     }
                     status.error?.let { PlaybackErrorText(graph, it, VideoOverlayNative.showing) }
@@ -961,18 +1000,49 @@ private val QueueLargeRowsFrom = 380.dp
  */
 @Composable
 private fun BoxScope.AutoHidingOverlay(
+    /** Two-finger pinch on the video: per-event zoom factor (>1 = fingers spreading). Null = no pinch. */
+    onPinch: ((Float) -> Unit)? = null,
+    /** All fingers up after a pinch. */
+    onPinchEnd: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val armed = VideoOverlayNative.armed
     val visible = VideoOverlayNative.visible
     val show = armed && visible
+    val pinch by rememberUpdatedState(onPinch)
+    val pinchEnd by rememberUpdatedState(onPinchEnd)
+    val pinchable = onPinch != null
     if (armed) {
         Box(
             Modifier
                 .matchParentSize()
                 .pointerInput(Unit) {
                     detectTapGestures { VideoOverlayNative.poke() }
-                },
+                }
+                .then(
+                    if (pinchable) {
+                        Modifier.pointerInput(Unit) {
+                            awaitEachGesture {
+                                awaitFirstDown(requireUnconsumed = false)
+                                var pinched = false
+                                do {
+                                    val event = awaitPointerEvent()
+                                    if (event.changes.count { it.pressed } >= 2) {
+                                        val zoom = event.calculateZoom()
+                                        if (zoom != 1f) {
+                                            pinch?.invoke(zoom)
+                                            pinched = true
+                                        }
+                                        event.changes.forEach { if (it.positionChanged()) it.consume() }
+                                    }
+                                } while (event.changes.any { it.pressed })
+                                if (pinched) pinchEnd?.invoke()
+                            }
+                        }
+                    } else {
+                        Modifier
+                    },
+                ),
         )
     }
     // Focus inside does not hold the controls: every key restarts the hide timer, and once they hide the
@@ -2195,12 +2265,14 @@ private fun TransportButtons(
                 .a11yActionLabel(stringResource(if (playing) Res.string.cd_pause else Res.string.cd_play)),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(
-                if (playing) Icons.Default.Pause else Icons.Default.PlayArrow,
-                null,
-                Modifier.size((26.dp * scale).evenPx()),
-                tint = playForeground,
-            )
+            GlyphSwap(playing) { isPlaying ->
+                Icon(
+                    if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                    null,
+                    Modifier.size((26.dp * scale).evenPx()),
+                    tint = playForeground,
+                )
+            }
         }
         ActionIcon(
             Icons.Default.SkipNext,

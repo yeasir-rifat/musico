@@ -312,7 +312,7 @@ val MusicoShapes = Shapes(
     extraLarge = RoundedCornerShape(28.dp),
 )
 
-/** Default Material type scale with firmer titles and a little tracking on small labels. */
+/** Default Material type scale with firmer titles and a little tracking on small labels (fonts are added in [MusicoTheme] via [withFontFamily]). */
 private val BaseTypography = Typography()
 val MusicoTypography = Typography(
     headlineLarge = BaseTypography.headlineLarge.copy(fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp),
@@ -337,9 +337,13 @@ fun MusicoTheme(palette: DesignPalette, content: @Composable () -> Unit) {
     val scheme = remember(palette) { schemeFor(palette) }
     CompositionLocalProvider(LocalDesignColors provides palette) {
         SyncSystemBars(palette.isDark)
-        MaterialTheme(colorScheme = scheme, shapes = MusicoShapes, typography = MusicoTypography) {
+        val fonts = rememberMusicoFonts()
+        val typography = remember(fonts) { MusicoTypography.withFontFamily(fonts.latin) }
+        MaterialTheme(colorScheme = scheme, shapes = MusicoShapes, typography = typography) {
             // No root Surface sets it, so an uncolored Text would fall back to black in dark theme.
-            CompositionLocalProvider(LocalContentColor provides palette.Ink) { AccentRipple(palette.Accent, content) }
+            CompositionLocalProvider(LocalContentColor provides palette.Ink, LocalMusicoFonts provides fonts) {
+                AccentRipple(palette.Accent, content)
+            }
         }
     }
 }

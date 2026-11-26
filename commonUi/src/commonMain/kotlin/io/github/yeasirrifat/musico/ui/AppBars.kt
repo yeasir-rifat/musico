@@ -56,7 +56,6 @@ import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.FilterAlt
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -321,7 +320,7 @@ internal fun <T : Any> UnderlineTabRow(
                                 this.selected = active
                                 role = Role.Tab
                             }
-                            .clickable { onSelect(t) },
+                            .bounceClickable(pressedScale = 0.94f) { onSelect(t) },
                     ) { label(t, active) }
                 }
             }
