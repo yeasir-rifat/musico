@@ -3,8 +3,9 @@ name: android-only
 # Builds only the Android APKs (no macOS / Windows / Linux / tests / release). Run it by hand:
 # GitHub → Actions → "android-only" → Run workflow. The APKs appear at the bottom of the run page,
 # under Artifacts → android-apks. They are debug-signed (no secrets needed): fine to install and test.
-# ffmpeg is built from this repository (tools/ffmpeg-android) for all four ABIs. The first run is slow
-# (up to about an hour); later runs reuse the cache until tools/ffmpeg-android or the NDK changes.
+# ffmpeg is built from the yeasir-rifat/ffmpeg-build repository (same pinned commit as release.yml) for
+# all four ABIs. The first run is slow (up to about an hour); later runs reuse the cache until the pinned
+# commit or the NDK changes.
 on:
   workflow_dispatch:
 
@@ -12,6 +13,9 @@ permissions:
   contents: read
 
 env:
+  # Keep these two equal to FFMPEG_BUILD_REPO / FFMPEG_BUILD_REF in release.yml.
+  FFMPEG_BUILD_REPO: yeasir-rifat/ffmpeg-build
+  FFMPEG_BUILD_REF: 4d2dc9ae0c73dc5f01733f18af070412013a6a93
   NDK_VERSION: 28.2.13676358
   ORG_GRADLE_PROJECT_sentryEnvironment: beta
 
@@ -24,16 +28,20 @@ jobs:
       matrix:
         slug: [android-armeabi-v7a, android-arm64-v8a, android-x86, android-x86_64]
     steps:
-      # The build scripts live in this repository, so the checkout comes first (the cache key hashes them).
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          path: MusicoV4
-
       - id: cache
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ffmpeg-build/out/${{ matrix.slug }}
-          key: ffmpeg-${{ matrix.slug }}-${{ hashFiles('MusicoV4/tools/ffmpeg-android/**') }}-ndk${{ env.NDK_VERSION }}
+          key: ffmpeg-${{ matrix.slug }}-${{ env.FFMPEG_BUILD_REF }}-ndk${{ env.NDK_VERSION }}
+
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: ${{ env.FFMPEG_BUILD_REPO }}
+          ref: ${{ env.FFMPEG_BUILD_REF }}
+          path: ffmpeg-build
+          submodules: recursive
+          fetch-depth: 1
 
       - if: steps.cache.outputs.cache-hit != 'true'
         name: Install NDK
@@ -50,12 +58,18 @@ jobs:
 
       - if: steps.cache.outputs.cache-hit != 'true'
         name: Build ffmpeg (${{ matrix.slug }})
+        working-directory: ffmpeg-build
         run: |
-          sudo apt-get update && sudo apt-get install -y nasm meson ninja-build patchelf pkg-config
-          bash MusicoV4/tools/ffmpeg-android/build-android.sh "${SLUG#android-}"
+          sudo apt-get update && sudo apt-get install -y nasm automake autoconf libtool pkg-config patchelf
+          scripts/build-android.sh "${SLUG#android-}" || {
+            # A dependency's configure failure prints only its verdict; the reason is in its log.
+            for log in .deps-$SLUG/.build/*/config.log; do
+              [ -f "$log" ] && { echo "::group::$log"; tail -n 80 "$log"; echo "::endgroup::"; }
+            done
+            exit 1
+          }
         env:
           SLUG: ${{ matrix.slug }}
-          OUT_ROOT: ${{ github.workspace }}/ffmpeg-build/out
 
       - name: Hand the pack on
         run: tar -cf "ffmpeg-$SLUG.tar" -C ffmpeg-build/out "$SLUG"
