@@ -8,6 +8,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
@@ -69,8 +70,16 @@ internal fun SquareAlbumArt(
                 .clip(ArtCorner)
                 .background(DesignColors.Placeholder),
         ) {
-            Crossfade(url, animationSpec = MusicoMotion.move(MusicoMotion.Emphasized), label = "albumArt") { shown ->
-                Box(Modifier.matchParentSize()) { ArtImage(shown, ArtCorner, seed = seed) }
+            // Crossfade's own boxes wrap their content, and ArtImage fills its parent with
+            // matchParentSize (which adds no size of its own): without fillMaxSize here the
+            // art measured 0x0 and only the grey box behind it showed.
+            Crossfade(
+                url,
+                modifier = Modifier.fillMaxSize(),
+                animationSpec = MusicoMotion.move(MusicoMotion.Emphasized),
+                label = "albumArt",
+            ) { shown ->
+                Box(Modifier.fillMaxSize()) { ArtImage(shown, ArtCorner, seed = seed) }
             }
         }
     }
@@ -80,8 +89,13 @@ internal fun SquareAlbumArt(
 @Composable
 internal fun BoxScope.AmbientArtBackdrop(url: String?, seed: String? = null) {
     Box(Modifier.matchParentSize().clipToBounds()) {
-        Crossfade(url, animationSpec = MusicoMotion.move(MusicoMotion.Backdrop), label = "ambientArt") { shown ->
-            Box(Modifier.matchParentSize().blur(56.dp).graphicsLayer { alpha = 0.45f }) { ArtImage(shown, RoundedCornerShape(0.dp), seed = seed) }
+        Crossfade(
+            url,
+            modifier = Modifier.fillMaxSize(),
+            animationSpec = MusicoMotion.move(MusicoMotion.Backdrop),
+            label = "ambientArt",
+        ) { shown ->
+            Box(Modifier.fillMaxSize().blur(56.dp).graphicsLayer { alpha = 0.45f }) { ArtImage(shown, RoundedCornerShape(0.dp), seed = seed) }
         }
         Box(
             Modifier.matchParentSize().background(
