@@ -939,10 +939,11 @@ private fun AppRoot(
                 val wide = shellWidth > layoutHeight && shellWidth >= 600.dp || shellWidth >= 650.dp
                 // Fully covering Now Playing is opaque: skip drawing the feed/mini-player under it
                 // (4× GPU overdraw). Draw them again as soon as the sheet peeks so dismiss reveals.
-                val drawShell = !nowPlayingOpen || nowPlayingPeeking
                 Box(
                     Modifier.fillMaxSize()
-                        .drawWithContent { if (drawShell) drawContent() }
+                        // Read at draw time (not composition) so the sheet's own first-frame peek report
+                        // keeps the shell visible while it rises, with no blank frame in between.
+                        .drawWithContent { if (!nowPlayingOpen || nowPlayingPeeking) drawContent() }
                         // Not with the hole open (the box is empty then): desktop's a11y point
                         // hit-test returns the first child containing the point, so even an empty
                         // cleared node here would shadow Now Playing.

@@ -1,9 +1,7 @@
 package io.github.yeasirrifat.musico.ui
 
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -25,6 +23,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
@@ -103,7 +102,7 @@ fun SlimSeekBar(
     val scrubbing = dragging != null
     val thumbScale by animateFloatAsState(
         if (scrubbing) 1.5f else 1f,
-        spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+        MusicoMotion.PressSpring,
         label = "seekThumb",
     )
     val shownTrack by animateDpAsState(if (scrubbing) trackHeight + 2.dp else trackHeight, label = "seekTrack")
@@ -117,6 +116,7 @@ fun SlimSeekBar(
     Box(
         modifier
             .height(barHeight)
+            .then(if (enabled) Modifier else Modifier.alpha(DesignAlpha.Disabled))
             .then(
                 if (a11y == null) {
                     Modifier

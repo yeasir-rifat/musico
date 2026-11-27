@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -25,7 +26,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 
-private val ArtCorner = RoundedCornerShape(14.dp)
+private val ArtCorner = RoundedCornerShape(DesignCorners.Hero)
+
+private val ArtMaxWidth = 420.dp
 
 /**
  * YouTube Music's audio Now Playing hero: one big square cover, centred, with a soft shadow.
@@ -39,33 +42,35 @@ internal fun SquareAlbumArt(
     onNext: () -> Unit,
     onPrevious: () -> Unit,
     modifier: Modifier = Modifier,
+    seed: String? = null,
 ) {
     val scale by animateFloatAsState(
-        if (playing) 1f else 0.86f,
-        spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow),
+        if (playing) 1f else 0.88f,
+        MusicoMotion.SoftSpring,
         label = "albumArtScale",
     )
     Box(
         modifier
             .fillMaxWidth()
-            .padding(horizontal = 28.dp, vertical = 12.dp)
+            .padding(horizontal = 24.dp, vertical = 12.dp)
             .swipeToSkip(onNext = onNext, onPrevious = onPrevious),
         contentAlignment = Alignment.Center,
     ) {
         Box(
             Modifier
+                .widthIn(max = ArtMaxWidth)
                 .fillMaxWidth()
                 .aspectRatio(1f)
                 .graphicsLayer {
                     scaleX = scale
                     scaleY = scale
                 }
-                .shadow(if (playing) 22.dp else 8.dp, ArtCorner, clip = false)
+                .shadow(if (playing) 28.dp else 8.dp, ArtCorner, clip = false)
                 .clip(ArtCorner)
                 .background(DesignColors.Placeholder),
         ) {
-            Crossfade(url, animationSpec = tween(300), label = "albumArt") { shown ->
-                Box(Modifier.matchParentSize()) { ArtImage(shown, ArtCorner) }
+            Crossfade(url, animationSpec = MusicoMotion.move(MusicoMotion.Emphasized), label = "albumArt") { shown ->
+                Box(Modifier.matchParentSize()) { ArtImage(shown, ArtCorner, seed = seed) }
             }
         }
     }
@@ -73,10 +78,10 @@ internal fun SquareAlbumArt(
 
 /** The cover blurred and dimmed behind the hero, fading into the page surface at the bottom. */
 @Composable
-internal fun BoxScope.AmbientArtBackdrop(url: String?) {
+internal fun BoxScope.AmbientArtBackdrop(url: String?, seed: String? = null) {
     Box(Modifier.matchParentSize().clipToBounds()) {
-        Crossfade(url, animationSpec = tween(500), label = "ambientArt") { shown ->
-            Box(Modifier.matchParentSize().blur(56.dp).graphicsLayer { alpha = 0.45f }) { ArtImage(shown, RoundedCornerShape(0.dp)) }
+        Crossfade(url, animationSpec = MusicoMotion.move(MusicoMotion.Backdrop), label = "ambientArt") { shown ->
+            Box(Modifier.matchParentSize().blur(56.dp).graphicsLayer { alpha = 0.45f }) { ArtImage(shown, RoundedCornerShape(0.dp), seed = seed) }
         }
         Box(
             Modifier.matchParentSize().background(

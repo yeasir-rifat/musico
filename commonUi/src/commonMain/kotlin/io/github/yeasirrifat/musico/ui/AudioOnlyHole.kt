@@ -105,12 +105,13 @@ private class AudioOnlyMemo(var value: Boolean)
 internal fun AudioOnlyCover(
     url: String?,
     modifier: Modifier = Modifier,
+    seed: String? = null,
 ) {
     Box(
         modifier.clip(RectangleShape).background(DesignColors.Placeholder),
         contentAlignment = Alignment.Center,
     ) {
-        ArtImage(url, RectangleShape)
+        ArtImage(url, RectangleShape, seed = seed)
     }
 }
 
@@ -158,8 +159,10 @@ internal fun AudioOnlyArtWave(
         }
         val art = rememberArtTransition(url, decodeSize)
         PrefetchNextArt(player, decodeSize)
+        // A track with no picture (or one that failed to load) shows generated artwork, never a grey box.
+        val artSeed = player.queue.collectAsStateWithLifecycle().value.currentItem?.displayTitle
         Box(Modifier.matchParentSize().blur(28.dp)) {
-            ArtBackdrop(art)
+            ArtBackdrop(art, artSeed)
         }
         Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.36f)))
         Row(
@@ -172,7 +175,7 @@ internal fun AudioOnlyArtWave(
                     .shadow(10.dp, RoundedCornerShape(8.dp))
                     .clip(RoundedCornerShape(8.dp)),
             ) {
-                ArtSquare(art)
+                ArtSquare(art, artSeed)
             }
             Spacer(Modifier.width(14.dp))
             Canvas(Modifier.weight(1f).fillMaxHeight()) {
@@ -195,8 +198,8 @@ internal fun AudioOnlyArtWave(
     }
 }
 
-private const val ART_FADE_OUT_MS = 260
-private const val ART_FADE_IN_MS = 420
+private const val ART_FADE_OUT_MS = MusicoMotion.Standard
+private const val ART_FADE_IN_MS = MusicoMotion.Emphasized
 private const val ART_MIN_SHADE_MS = 220L
 private const val ART_SHIMMER_MS = 1300
 private const val ART_RESIZE_SETTLE_MS = 400L
@@ -310,23 +313,23 @@ private fun BoxScope.ArtImageLayer(bitmap: ImageBitmap?, alpha: () -> Float) {
 
 /** The backdrop keeps the outgoing picture (dimmed) under the incoming one's fade-in. */
 @Composable
-private fun BoxScope.ArtBackdrop(art: ArtTransition) {
-    if (art.failed) ArtPlaceholder()
+private fun BoxScope.ArtBackdrop(art: ArtTransition, seed: String?) {
+    if (art.failed) ArtPlaceholder(seed)
     ArtImageLayer(art.previous) { 1f }
     ArtImageLayer(art.current) { art.inAlpha.value }
     Box(Modifier.matchParentSize().graphicsLayer { alpha = art.dim.value }.background(Color.Black))
 }
 
 @Composable
-private fun BoxScope.ArtPlaceholder() {
-    Box(Modifier.matchParentSize().background(DesignColors.Placeholder))
+private fun BoxScope.ArtPlaceholder(seed: String?) {
+    GeneratedArt(seed)
 }
 
 /** The square fades the outgoing picture out over the shade, then the incoming one in. */
 @Composable
-private fun BoxScope.ArtSquare(art: ArtTransition) {
+private fun BoxScope.ArtSquare(art: ArtTransition, seed: String?) {
     if (art.shading) ArtShade()
-    if (art.failed) ArtPlaceholder()
+    if (art.failed) ArtPlaceholder(seed)
     ArtImageLayer(art.previous) { art.outAlpha.value }
     ArtImageLayer(art.current) { art.inAlpha.value }
 }
@@ -370,7 +373,7 @@ internal fun PlayerSurfaceHole(
         VideoHole(player, surface, Modifier.fillMaxSize(), fill = fill)
         if (audioOnly) {
             if (wave) AudioOnlyArtWave(player, artUrl, Modifier.fillMaxSize())
-            else AudioOnlyCover(artUrl, Modifier.fillMaxSize())
+            else AudioOnlyCover(artUrl, Modifier.fillMaxSize(), seed = player.queue.collectAsStateWithLifecycle().value.currentItem?.displayTitle)
         } else if (settings != null) {
             FpsBadge(player, settings, Modifier.align(Alignment.TopStart).padding(8.dp))
         }

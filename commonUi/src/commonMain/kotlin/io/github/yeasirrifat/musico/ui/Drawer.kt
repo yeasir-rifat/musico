@@ -94,7 +94,7 @@ private val DrawerText: Color @Composable get() = DesignColors.Ink
 private val DrawerIcon: Color @Composable get() = DesignColors.Ink
 private val DrawerMuted: Color @Composable get() = DesignColors.InkSecondary
 private val DrawerDivider: Color @Composable get() = DesignColors.Divider
-private val DrawerActiveText: Color @Composable get() = DesignColors.Accent
+private val DrawerActiveText: Color @Composable get() = DesignColors.AccentText
 
 /** The navigation drawer: themed sheet (light, dark or AMOLED), brand header, one evenly spaced list of sections. */
 @Composable
@@ -214,7 +214,7 @@ private fun HeaderLink(text: String, highlighted: Boolean = false, onDark: Boole
         style = TextStyle(
             fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
-            color = if (highlighted) DesignColors.Accent else rest,
+            color = if (highlighted) DesignColors.AccentText else rest,
         ),
         modifier = Modifier
             .clip(RoundedCornerShape(DesignSpacing.Space4))

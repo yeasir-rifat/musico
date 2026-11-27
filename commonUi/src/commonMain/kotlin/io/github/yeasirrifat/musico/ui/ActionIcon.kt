@@ -38,7 +38,7 @@ fun ActionIcon(
             .bounceClickable(enabled = enabled, role = Role.Button, pressedScale = 0.88f, onClick = onClick),
         hitSize,
     ) {
-        Icon(icon, null, Modifier.size(iconSize), tint = tint)
+        Icon(icon, null, Modifier.size(iconSize), tint = tint.forEnabled(enabled))
     }
 }
 
@@ -59,7 +59,7 @@ fun ActionIcon(
             .bounceClickable(enabled = enabled, role = Role.Button, pressedScale = 0.88f, onClick = onClick),
         hitSize,
     ) {
-        Icon(painter, null, Modifier.size(iconSize), tint = tint)
+        Icon(painter, null, Modifier.size(iconSize), tint = tint.forEnabled(enabled))
     }
 }
 
@@ -82,9 +82,12 @@ fun ToggleActionIcon(
             .bounceToggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange),
         hitSize,
     ) {
-        Icon(icon, null, Modifier.size(iconSize).popOnChecked(checked), tint = tint)
+        Icon(icon, null, Modifier.size(iconSize).popOnChecked(checked), tint = tint.forEnabled(enabled))
     }
 }
+
+/** A disabled control's content is dimmed, so it never looks tappable (callers no longer hand-tint it). */
+private fun Color.forEnabled(enabled: Boolean): Color = if (enabled) this else copy(alpha = alpha * DesignAlpha.Disabled)
 
 @Composable
 private fun ActionIconBox(

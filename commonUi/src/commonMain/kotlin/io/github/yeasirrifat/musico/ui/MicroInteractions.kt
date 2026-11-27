@@ -25,7 +25,7 @@ import androidx.compose.ui.semantics.Role
  * a pop when a toggle turns on, and a quick crossfade for glyph swaps (play ⇄ pause).
  */
 
-private val PressSpring = spring<Float>(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)
+private val PressSpring = MusicoMotion.PressSpring
 
 /** Scales the element down while [source] is pressed and springs it back on release. */
 @Composable
@@ -77,7 +77,7 @@ fun Modifier.popOnChecked(on: Boolean): Modifier {
         }
         if (on) {
             scale.snapTo(0.7f)
-            scale.animateTo(1f, spring(dampingRatio = Spring.DampingRatioHighBouncy, stiffness = Spring.StiffnessMedium))
+            scale.animateTo(1f, MusicoMotion.PopSpring)
         }
     }
     return graphicsLayer {
@@ -89,5 +89,5 @@ fun Modifier.popOnChecked(on: Boolean): Modifier {
 /** Crossfades between two states of a glyph (e.g. play ⇄ pause) instead of cutting. */
 @Composable
 fun <T> GlyphSwap(state: T, content: @Composable (T) -> Unit) {
-    Crossfade(targetState = state, animationSpec = tween(160), label = "glyphSwap") { content(it) }
+    Crossfade(targetState = state, animationSpec = MusicoMotion.move(MusicoMotion.Quick), label = "glyphSwap") { content(it) }
 }

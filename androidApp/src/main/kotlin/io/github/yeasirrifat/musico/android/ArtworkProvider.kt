@@ -146,14 +146,20 @@ private fun artworkSalt(context: Context): ByteString {
 private val saltLock = Any()
 private const val SALT_KEY = "salt"
 
-/** True for targets the exported provider serves: our own `art://pic/<media-id>` uris, or https
+/** True for targets the exported provider serves: our own `art://pic/<media-id>` and `art://yt/<video-id>` uris, or https
  *  images on YouTube's cdns (video thumbs / music covers / channel avatars). Everything else —
  *  arbitrary hosts, other schemes, other apps' content — is refused; an exported provider must
  *  not be an open image proxy. */
 internal fun isAllowedArtworkTarget(target: String): Boolean {
     val uri = Uri.parse(target)
     return when (uri.scheme) {
-        "art" -> uri.authority == "pic" && uri.lastPathSegment?.toLongOrNull() != null
+        "art" -> when (uri.authority) {
+            "pic" -> uri.lastPathSegment?.toLongOrNull() != null
+            // An unindexed download's art (`art://yt/<videoId>`): a plain YouTube thumbnail, nothing local.
+            "yt" -> uri.lastPathSegment?.let(YOUTUBE_VIDEO_ID::matches) == true
+            // `art://file` (an external file's own cover) is deliberately NOT served cross-process.
+            else -> false
+        }
         "https" -> {
             val host = uri.host ?: return false
             ALLOWED_IMAGE_HOSTS.any { host == it || host.endsWith(".$it") }
@@ -167,5 +173,7 @@ internal const val ARTWORK_SIG_PARAM = "sig"
 
 /** Session/notification/Auto artwork target size, shared with Now Playing; the loader never upscales. */
 internal const val ARTWORK_MAX_PX = NOW_PLAYING_ART_PX
+
+private val YOUTUBE_VIDEO_ID = Regex("[A-Za-z0-9_-]{11}")
 
 private val ALLOWED_IMAGE_HOSTS = listOf("ytimg.com", "ggpht.com", "googleusercontent.com")

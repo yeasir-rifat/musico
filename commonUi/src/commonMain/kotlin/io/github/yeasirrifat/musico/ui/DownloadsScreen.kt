@@ -161,7 +161,7 @@ import kotlin.time.Duration.Companion.seconds
 fun DownloadsScreen(graph: AppGraph, coordinator: PlaybackCoordinator) {
     val service = graph.downloads
     if (service == null) {
-        CenteredBox { Text(stringResource(Res.string.downloads_unavailable)) }
+        EmptyState(stringResource(Res.string.downloads_unavailable), onReload = null)
         return
     }
     // Own the aggregator for as long as this screen is composed: it seeds once and folds change events,
@@ -185,16 +185,11 @@ fun DownloadsScreen(graph: AppGraph, coordinator: PlaybackCoordinator) {
 
     val visible = tasks.filter { it.state != DownloadState.CANCELED }
     if (visible.isEmpty()) {
-        CenteredBox {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(stringResource(Res.string.downloads_none_title), style = MaterialTheme.typography.titleMedium)
-                Text(
-                    stringResource(Res.string.downloads_none_message),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
+        EmptyState(
+            stringResource(Res.string.downloads_none_message),
+            title = stringResource(Res.string.downloads_none_title),
+            onReload = null,
+        )
         return
     }
 
@@ -1031,7 +1026,7 @@ private fun downloadColors(): DownloadColors {
 
 // --- layout tokens (match the mockup's media-card metrics) ---------------------------------------
 private val BadgeCorner = 3.dp
-internal val MediaCardCorner = 6.dp // match the video thumbnail radius (RectThumb)
+internal val MediaCardCorner = DesignCorners.Thumb // same radius as the Home thumbnails (RectThumb)
 private val CardPadding = 14.dp
 private val CardGap = 12.dp // thumb ↔ text
 private val ThumbSize = 56.dp // LibraryThumb's size

@@ -504,7 +504,7 @@ private fun LocalePickerDialog(
                     style = TextStyle(
                         fontSize = 14.sp,
                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                        color = if (selected) DesignColors.Accent else DesignColors.Ink,
+                        color = if (selected) DesignColors.AccentText else DesignColors.Ink,
                     ),
                     modifier = Modifier
                         .fillMaxWidth()

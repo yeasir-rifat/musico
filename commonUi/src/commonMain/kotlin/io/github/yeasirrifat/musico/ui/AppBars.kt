@@ -352,7 +352,7 @@ internal fun TabLabel(text: String, active: Boolean) {
     // Both weights are always laid out, one hidden, so selecting a tab never changes its width.
     Box(Modifier.padding(horizontal = 8.dp, vertical = 7.dp), contentAlignment = Alignment.Center) {
         TabLabelText(text, FontWeight.Medium, DesignColors.InkFaint, shown = !active)
-        TabLabelText(text, FontWeight.SemiBold, DesignColors.Accent, shown = active)
+        TabLabelText(text, FontWeight.SemiBold, DesignColors.AccentText, shown = active)
     }
 }
 
@@ -783,7 +783,7 @@ internal const val TabIndicatorDragTravel = 0.2f
 
 internal val SwipeSwitchDistance = 56.dp
 internal val SwipeSwitchVelocity = 400.dp // per second
-internal const val SwipeSwitchDurationMs = 220
+internal const val SwipeSwitchDurationMs = MusicoMotion.Standard
 /** Curve scale for tab + Now Playing rubber-band: slope starts at 1 and eases off. */
 private val RubberPeekStiffness = 48.dp
 

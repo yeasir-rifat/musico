@@ -66,6 +66,15 @@ data class DesignPalette(
     val FieldPill: Color,
     val BrandGreen: Color,
 ) {
+    /**
+     * The accent as SMALL TEXT on a surface (section headers, text buttons, focused labels). Pure
+     * [Accent] red is 4.0:1 on white — under AA's 4.5 for normal-size text — so text takes a step
+     * darker in light themes and a step lighter in dark ones (≥4.5:1 on Surface, SettingsCard and
+     * raised surfaces in all three themes). Fills, icons, indicators and progress keep [Accent].
+     */
+    val AccentText: Color
+        get() = if (isDark) lerp(Accent, Color.White, 0.3f) else lerp(Accent, Color.Black, 0.15f)
+
     /** On-artwork badge fill — fixed across themes (sits on imagery, not the surface). */
     val BadgeInk = Color(0xFF333333)
     val BadgeScrim = Color(0xB8000000)
@@ -84,7 +93,7 @@ val LightDesignColors = DesignPalette(
     InkMuted = Color(0xFF3F3F3F),
     InkSoft = Color(0xFF606060),
     InkSecondary = Color(0xFF606060),
-    InkFaint = Color(0xFF909090),
+    InkFaint = Color(0xFF767676), // 4.5:1 on white (was #909090, 3.2:1)
     IconDots = Color(0xFF606060),
     OnInk = Color.White,
     OnAccent = Color.White,
@@ -95,14 +104,14 @@ val LightDesignColors = DesignPalette(
     StackFar = Color(0xFFF4F4F4),
     StackTab = Color(0xFFEDEDED),
     Outline = Color(0xFFCCCCCC),
-    OutlineSoft = Color(0xFFE0E0E0),
-    Divider = Color(0xFFE5E5E5),
-    DividerMini = Color(0xFFE5E5E5),
+    OutlineSoft = Color(0xFFE6E6E6),
+    Divider = Color(0xFFEDEDED),
+    DividerMini = Color(0xFFEDEDED),
     Surface = Color(0xFFFFFFFF),
-    SurfaceDim = Color(0xFFF9F9F9),
-    SurfaceElevated = Color(0xFFF2F2F2),
-    SettingsCard = Color(0xFFF2F2F2),
-    FieldPill = Color(0xFFF2F2F2),
+    SurfaceDim = Color(0xFFF7F7F8),
+    SurfaceElevated = Color(0xFFF1F1F3),
+    SettingsCard = Color(0xFFF4F4F5),
+    FieldPill = Color(0xFFF1F1F3),
     BrandGreen = DefaultAccent, // legacy name; no green anywhere — YouTube red
 )
 
@@ -114,7 +123,7 @@ val DarkDesignColors = DesignPalette(
     InkMuted = Color(0xFFD0D0D0),
     InkSoft = Color(0xFFAAAAAA),
     InkSecondary = Color(0xFFAAAAAA),
-    InkFaint = Color(0xFF717171),
+    InkFaint = Color(0xFF8A8A8A), // ≥4.5:1 on Surface/SettingsCard/raised (was #717171, 3.9:1)
     IconDots = Color(0xFFAAAAAA),
     OnInk = Color(0xFF141414),
     OnAccent = Color.White,
@@ -127,23 +136,33 @@ val DarkDesignColors = DesignPalette(
     StackFar = Color(0xFF272727),
     StackTab = Color(0xFF2C2C2C),
     Outline = Color(0xFF4D4D4D),
-    OutlineSoft = Color(0xFF3F3F3F),
-    Divider = Color(0xFF272727),
-    DividerMini = Color(0xFF272727),
+    OutlineSoft = Color(0xFF383838),
+    Divider = Color(0xFF242424),
+    DividerMini = Color(0xFF242424),
     Surface = Color(0xFF0F0F0F),
     SurfaceDim = Color(0xFF181818),
-    SurfaceElevated = Color(0xFF212121),
-    SettingsCard = Color(0xFF1F1F1F),
+    SurfaceElevated = Color(0xFF222222),
+    SettingsCard = Color(0xFF1C1C1C),
     FieldPill = Color(0xFF272727),
     BrandGreen = DefaultAccent,
 )
 
-/** Dark with every ground pure black, for OLED screens. */
+/**
+ * Dark with a pure-black ground for OLED screens. Only the page ground is #000; raised layers
+ * (mini player, cards, sheets, pills) keep a faint step so they stay separable instead of
+ * collapsing into one flat black, and hairlines are dimmer so black areas stay quiet.
+ */
 val AmoledDesignColors = DarkDesignColors.copy(
     Surface = Color.Black,
-    SurfaceDim = Color.Black,
-    SurfaceElevated = Color.Black,
-    SettingsCard = Color.Black,
+    SurfaceDim = Color(0xFF0A0A0A),
+    SurfaceElevated = Color(0xFF141414),
+    SettingsCard = Color(0xFF0E0E0E),
+    FieldPill = Color(0xFF1A1A1A),
+    Placeholder = Color(0xFF1A1A1A),
+    PlaceholderDim = Color(0xFF151515),
+    Divider = Color(0xFF1A1A1A),
+    DividerMini = Color(0xFF1A1A1A),
+    OutlineSoft = Color(0xFF2A2A2A),
 )
 
 /** [AppSettings.theme] value → whether the UI is dark; "" follows the system. */
@@ -196,6 +215,26 @@ val LocalDesignColors = staticCompositionLocalOf { LightDesignColors }
 val DesignColors: DesignPalette
     @Composable @ReadOnlyComposable
     get() = LocalDesignColors.current
+
+/** Alpha tokens shared by every component state. */
+object DesignAlpha {
+    /** Content of a disabled control (the Material convention). */
+    const val Disabled = 0.38f
+}
+
+/**
+ * The text sizes the app actually uses, named. New and shared UI takes its size from here instead of
+ * a bare `NN.sp`; screens adopt it as they are redesigned (the raw literals still in screens are the
+ * same values, so adoption changes nothing visually).
+ */
+object DesignType {
+    val Micro = 11.sp
+    val Caption = 12.sp
+    val Label = 13.sp
+    val Body = 14.sp
+    val BodyLarge = 15.sp
+    val Title = 16.sp
+}
 
 /** Label size of every chip and pill (filters, sort, tags, CTAs, Library actions). */
 internal val ChipTextSize = 13.5.sp
@@ -296,6 +335,7 @@ private fun schemeFor(c: DesignPalette) = with(c) {
         onSecondaryContainer = Ink,
         surfaceContainer = SurfaceDim,
         surfaceContainerLow = SurfaceDim,
+        surfaceContainerHigh = SurfaceElevated,
         surfaceContainerHighest = Placeholder,
         outline = Outline,
         outlineVariant = DividerMini,
@@ -308,9 +348,24 @@ val MusicoShapes = Shapes(
     extraSmall = RoundedCornerShape(4.dp),
     small = RoundedCornerShape(8.dp),
     medium = RoundedCornerShape(12.dp),
-    large = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(20.dp),
     extraLarge = RoundedCornerShape(28.dp),
 )
+
+/** Shared corner tokens so Home, Library, Search, Downloads and the player agree. */
+object DesignCorners {
+    /** Thumbnails and cover art in lists and grids. */
+    val Thumb = 12.dp
+
+    /** Small art inside dense rows (queue, search results). */
+    val ThumbSmall = 10.dp
+
+    /** Floating surfaces: the mini player and highlighted rows. */
+    val Floating = 16.dp
+
+    /** The big Now Playing artwork. */
+    val Hero = 20.dp
+}
 
 /** Default Material type scale with firmer titles and a little tracking on small labels (fonts are added in [MusicoTheme] via [withFontFamily]). */
 private val BaseTypography = Typography()

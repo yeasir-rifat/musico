@@ -32,7 +32,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.github.yeasirrifat.musico.dynamicengine.yt.YtSectionHeader
 import io.github.yeasirrifat.musico.mediastore.BetterMediaStore
 import io.github.yeasirrifat.musico.mediastore.model.MediaStoreItem
@@ -149,7 +148,7 @@ private fun LibrarySearchContent(
                         item(span = { GridItemSpan(maxLineSpan) }) {
                             Text(
                                 stringResource(Res.string.library_search_online, query),
-                                style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = DesignColors.Accent),
+                                style = TextStyle(fontSize = DesignType.Body, fontWeight = FontWeight.SemiBold, color = DesignColors.AccentText),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clickable { onSearchOnline(query) }

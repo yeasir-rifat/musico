@@ -72,11 +72,11 @@ internal class SeekPulse(private val scope: CoroutineScope, private val onSeek: 
         hide = scope.launch {
             launch {
                 bump.snapTo(0.85f)
-                bump.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium))
+                bump.animateTo(1f, MusicoMotion.PressSpring)
             }
             alpha.snapTo(1f)
             delay(650)
-            alpha.animateTo(0f, tween(220))
+            alpha.animateTo(0f, MusicoMotion.exit(MusicoMotion.Standard))
             taps = 0
         }
     }
@@ -138,6 +138,42 @@ internal fun BoxScope.SeekPulseOverlay(pulse: SeekPulse, stepSeconds: Int = 10) 
 }
 
 /**
+ * Swipe up on the mini player to open the full player: the mirror of swiping the full player down.
+ * It only watches (never consumes), so taps, the sideways skip and the downward dismiss all keep
+ * working; it fires once per gesture when the finger has travelled [thresholdDp] mostly upward.
+ */
+@Composable
+internal fun Modifier.swipeUpToExpand(
+    onExpand: () -> Unit,
+    enabled: Boolean = true,
+    thresholdDp: Int = 36,
+): Modifier {
+    if (!enabled) return this
+    val expand by rememberUpdatedState(onExpand)
+    return pointerInput(Unit) {
+        val threshold = thresholdDp.dp.toPx()
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            var dx = 0f
+            var dy = 0f
+            var fired = false
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                if (!change.pressed) break
+                val delta = change.positionChange()
+                dx += delta.x
+                dy += delta.y
+                if (!fired && dy < -threshold && abs(dy) > abs(dx) * 1.5f) {
+                    fired = true
+                    expand()
+                }
+            }
+        }
+    }
+}
+
+/**
  * Swipe a row sideways to skip, with the row following the finger: a flick left goes to the next item and a
  * flick right to the previous one (YouTube Music's mini-player). The row slides off, the new item slides in
  * from the other side. A vertical drag is left to the parent's gestures.
@@ -186,7 +222,7 @@ internal fun Modifier.swipeToSkip(
                     when {
                         dragging && dx <= -commit -> { slideOut(offset, -width); next(); slideIn(offset, width) }
                         dragging && dx >= commit -> { slideOut(offset, width); previous(); slideIn(offset, -width) }
-                        else -> offset.animateTo(0f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow))
+                        else -> offset.animateTo(0f, MusicoMotion.SettleSpring)
                     }
                 }
             }
@@ -195,9 +231,9 @@ internal fun Modifier.swipeToSkip(
 
 private fun rubber(dx: Float, commit: Float): Float = dx * (1f - 0.35f * (abs(dx) / (abs(dx) + commit * 3f)))
 
-private suspend fun slideOut(offset: Animatable<Float, *>, to: Float) = offset.animateTo(to, tween(110))
+private suspend fun slideOut(offset: Animatable<Float, *>, to: Float) = offset.animateTo(to, MusicoMotion.exit(MusicoMotion.Instant))
 
 private suspend fun slideIn(offset: Animatable<Float, *>, from: Float) {
     offset.snapTo(from * 0.35f)
-    offset.animateTo(0f, spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium))
+    offset.animateTo(0f, MusicoMotion.LandSpring)
 }

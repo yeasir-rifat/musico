@@ -13,7 +13,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.sp
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -22,7 +21,7 @@ import org.jetbrains.compose.resources.stringResource
 internal fun SettingsSection(title: StringResource, content: @Composable ColumnScope.() -> Unit) {
     Text(
         stringResource(title),
-        style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = DesignColors.Accent),
+        style = TextStyle(fontSize = DesignType.Label, fontWeight = FontWeight.SemiBold, color = DesignColors.AccentText),
         modifier = Modifier.semantics { heading() }.padding(
             start = DesignSpacing.SettingsCardInset + DesignSpacing.SettingsRowHorizontal,
             end = DesignSpacing.SettingsCardInset + DesignSpacing.SettingsRowHorizontal,

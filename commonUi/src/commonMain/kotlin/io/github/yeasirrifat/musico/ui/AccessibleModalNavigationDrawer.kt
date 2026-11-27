@@ -98,7 +98,7 @@ internal fun AccessibleModalNavigationDrawer(
         ) {
             content()
         }
-        AnimatedVisibility(visible = open, enter = fadeIn(tween(250)), exit = fadeOut(tween(250))) {
+        AnimatedVisibility(visible = open, enter = fadeIn(MusicoMotion.enter()), exit = fadeOut(MusicoMotion.exit(MusicoMotion.Standard))) {
             Box(
                 Modifier.fillMaxSize()
                     .pointerInput(Unit) {
@@ -110,8 +110,8 @@ internal fun AccessibleModalNavigationDrawer(
         }
         AnimatedVisibility(
             visible = open,
-            enter = slideInHorizontally(tween(250), offscreen),
-            exit = slideOutHorizontally(tween(250), offscreen),
+            enter = slideInHorizontally(MusicoMotion.enter(), offscreen),
+            exit = slideOutHorizontally(MusicoMotion.exit(MusicoMotion.Standard), offscreen),
             modifier = Modifier.semantics {
                 isTraversalGroup = true
                 traversalIndex = -1f

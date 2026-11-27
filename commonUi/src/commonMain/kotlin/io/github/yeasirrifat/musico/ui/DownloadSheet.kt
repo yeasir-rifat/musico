@@ -284,10 +284,10 @@ internal fun ProbeFailed(code: String, onRetry: () -> Unit, onSignIn: (() -> Uni
         Text(message, style = TextStyle(fontSize = 14.sp, color = DesignColors.InkSecondary))
         when {
             playability == Playability.SignInRequired && onSignIn != null ->
-                TextButton(onClick = onSignIn) { Text(stringResource(Res.string.signin_button), color = DesignColors.Accent) }
+                TextButton(onClick = onSignIn) { Text(stringResource(Res.string.signin_button), color = DesignColors.AccentText) }
             // YouTube's verdict, not a fault: a re-probe gets the same answer.
             playability == Playability.Unavailable -> Unit
-            else -> TextButton(onClick = onRetry) { Text(stringResource(Res.string.retry), color = DesignColors.Accent) }
+            else -> TextButton(onClick = onRetry) { Text(stringResource(Res.string.retry), color = DesignColors.AccentText) }
         }
     }
 }
@@ -675,7 +675,7 @@ internal fun FileNameDialog(
         buttons = {
             DialogSecondaryButton(stringResource(Res.string.dialog_cancel), enabled = !busy, onClick = dismiss)
             TextButton(enabled = canSave, onClick = save) {
-                Text(stringResource(Res.string.download_save), color = if (canSave) DesignColors.Accent else DesignColors.InkFaint)
+                Text(stringResource(Res.string.download_save), color = if (canSave) DesignColors.AccentText else DesignColors.InkFaint)
             }
         },
     ) {

@@ -27,7 +27,6 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -286,9 +285,8 @@ fun SearchScreen(
                 ),
             )
             when {
-                s.field.text.isBlank() && history.isEmpty() -> CenteredBox {
-                    Text(stringResource(Res.string.search_type_to_search), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+                s.field.text.isBlank() && history.isEmpty() ->
+                    EmptyState(stringResource(Res.string.search_type_to_search), icon = Icons.Default.Search, onReload = null)
                 s.field.text.isBlank() -> LazyColumn(Modifier.fillMaxSize().itemList(), contentPadding = PaddingValues(bottom = LocalMiniPlayerInset.current)) {
                     historyRows(history) { entry -> AnnotatedString(entry) }
                     item { ClearHistoryRow { saveHistory(emptyList()) } }

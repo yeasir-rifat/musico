@@ -10,6 +10,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -311,9 +312,6 @@ fun MiniPlayer(
     val queue by coordinator.player.queue.collectAsStateWithLifecycle()
     val item = queue.currentItem ?: return
 
-    val density = LocalDensity.current
-    var colH by remember { mutableIntStateOf(0) }
-    val tileH = with(density) { if (colH > 0) colH.toDp() else 48.dp }
     SwipeDownDismissBox(
         onDismiss = {
             coordinator.player.stop()
@@ -324,69 +322,99 @@ fun MiniPlayer(
         restingShadow = true,
         enabled = platformUsesTouch && !desktopLayoutHole,
     ) {
-        Row(
-            modifier = Modifier
+        Column(
+            Modifier
                 .fillMaxWidth()
-                .swipeToSkip(
-                    onNext = { coordinator.player.skipNext() },
-                    onPrevious = { coordinator.player.skipPrev() },
-                    enabled = platformUsesTouch && !desktopLayoutHole,
-                )
-                .clickable(onClick = onExpand),
-            verticalAlignment = Alignment.CenterVertically,
+                .background(DesignColors.SurfaceDim),
         ) {
-            MiniArtTile(coordinator, item, surface, onExpand, Modifier.height(tileH).aspectRatio(16f / 9f), coverOnly = true)
-            Column(
-                Modifier.weight(1f)
-                    .background(DesignColors.SurfaceDim)
-                    .onSizeChanged { colH = it.height },
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .swipeUpToExpand(onExpand = onExpand, enabled = platformUsesTouch && !desktopLayoutHole)
+                    .swipeToSkip(
+                        onNext = { coordinator.player.skipNext() },
+                        onPrevious = { coordinator.player.skipPrev() },
+                        enabled = platformUsesTouch && !desktopLayoutHole,
+                    )
+                    .clickable(onClick = onExpand)
+                    .padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                MiniProgress(progress, Modifier.fillMaxWidth().height(4.dp))
-                Row(
-                    Modifier.fillMaxWidth().padding(start = 12.dp, end = 8.dp, top = 6.dp, bottom = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
+                // A square, rounded cover: the artwork is the hero of the bar. The shared video surface
+                // stays mounted under it (coverOnly) so playback keeps going.
+                MiniArtTile(
+                    coordinator,
+                    item,
+                    surface,
+                    onExpand,
+                    Modifier.size(MiniArtSize).clip(RoundedCornerShape(DesignCorners.ThumbSmall)),
+                    coverOnly = true,
+                )
+                Column(Modifier.weight(1f).padding(start = 12.dp, end = 4.dp)) {
+                    // The title slides in on a track change, like the full player's.
+                    AnimatedContent(
+                        targetState = item.displayTitle,
+                        transitionSpec = { MusicoMotion.titleSwap() },
+                        label = "miniTitle",
+                    ) { title ->
                         Text(
-                            item.displayTitle,
-                            style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = DesignColors.Ink),
+                            title,
+                            style = TextStyle(fontSize = DesignType.Body, fontWeight = FontWeight.SemiBold, color = DesignColors.InkStrong),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        artistText(item, status)?.let {
-                            Text(
-                                it,
-                                style = TextStyle(fontSize = 11.sp, color = DesignColors.InkSecondary),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
                     }
-                    IconButton(
-                        onClick = { coordinator.player.togglePlay() },
-                        modifier = Modifier.a11yActionLabel(
-                            stringResource(if (status.showsPause()) Res.string.cd_pause else Res.string.cd_play),
-                        ),
-                    ) {
-                        GlyphSwap(status.showsPause()) { pausing ->
-                            Icon(
-                                if (pausing) Icons.Default.Pause else Icons.Default.PlayArrow,
-                                null,
-                                tint = DesignColors.InkMuted,
-                            )
-                        }
-                    }
-                    IconButton(
-                        onClick = { coordinator.player.skipNext() },
-                        modifier = Modifier.a11yActionLabel(stringResource(Res.string.cd_next)),
-                    ) {
-                        Icon(Icons.Default.SkipNext, null, tint = DesignColors.InkMuted)
+                    artistText(item, status)?.let {
+                        Text(
+                            it,
+                            style = TextStyle(fontSize = DesignType.Caption, color = DesignColors.InkSecondary),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = 1.dp),
+                        )
                     }
                 }
+                // Play/pause is the primary control: a filled circle, the same language as the full player.
+                val playSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                Box(
+                    Modifier
+                        .size(40.dp)
+                        .pressScale(playSource, 0.9f)
+                        .clip(CircleShape)
+                        .background(DesignColors.InkStrong)
+                        .clickable(
+                            interactionSource = playSource,
+                            indication = androidx.compose.foundation.LocalIndication.current,
+                            role = Role.Button,
+                        ) { coordinator.player.togglePlay() }
+                        .a11yActionLabel(
+                            stringResource(if (status.showsPause()) Res.string.cd_pause else Res.string.cd_play),
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    GlyphSwap(status.showsPause()) { pausing ->
+                        Icon(
+                            if (pausing) Icons.Default.Pause else Icons.Default.PlayArrow,
+                            null,
+                            Modifier.size(22.dp),
+                            tint = DesignColors.OnInk,
+                        )
+                    }
+                }
+                IconButton(
+                    onClick = { coordinator.player.skipNext() },
+                    modifier = Modifier.a11yActionLabel(stringResource(Res.string.cd_next)),
+                ) {
+                    Icon(Icons.Default.SkipNext, null, tint = DesignColors.InkMuted)
+                }
             }
+            // A hairline progress rail along the bottom edge instead of a heavy bar on top.
+            MiniProgress(progress, Modifier.fillMaxWidth().height(2.dp))
         }
     }
 }
+
+private val MiniArtSize = 48.dp
 
 /** The mini player's picture: the shared video [surface] while one is passed, else the cover. */
 @Composable
@@ -409,7 +437,7 @@ internal fun MiniArtTile(
             VideoHole(coordinator.player, surface, Modifier.fillMaxSize())
         }
         if (coverOnly || audioOnly || surface == null) {
-            AudioOnlyCover(item.displayThumbnailUrl, Modifier.fillMaxSize())
+            AudioOnlyCover(item.displayThumbnailUrl, Modifier.fillMaxSize(), seed = item.displayTitle)
         }
         BufferingIndicator(status, size = 22.dp, strokeWidth = 2.dp)
         Box(
@@ -482,16 +510,40 @@ fun NowPlayingScreen(
     DisposableEffect(Unit) {
         onDispose { VideoOverlayNative.armed = false }
     }
+    // The player sheet and the mini player are one object in two sizes. Opening: the sheet rises from
+    // the bottom edge on MusicoMotion.SheetSpring. Closing from a button: it sinks back the same way
+    // (a swipe already carries its own motion). While either runs the shell stays drawn beneath it, so
+    // nothing pops in or out. Skipped where there is no touch (desktop keeps its video hole).
+    val sheetMotion = platformUsesTouch && !desktopLayoutHole
+    val enter = remember { Animatable(if (sheetMotion) 1f else 0f) }
+    var entering by remember { mutableStateOf(enter.value > 0f) }
+    var closing by remember { mutableStateOf(false) }
+    val motionScope = rememberCoroutineScope()
+    val closeAnimated: () -> Unit = {
+        if (!closing) {
+            closing = true
+            motionScope.launch {
+                if (sheetMotion) enter.animateTo(1f, MusicoMotion.exit(MusicoMotion.Standard))
+                onClose()
+            }
+        }
+    }
+    LaunchedEffect(Unit) {
+        if (enter.value > 0f) {
+            enter.animateTo(0f, MusicoMotion.SheetSpring)
+        }
+        entering = false
+    }
     val shell = @Composable {
         BoxWithConstraints {
             val wide = maxWidth > maxHeight
             when {
                 fullscreen -> FullscreenVideo(graph, coordinator, onExit = { fullscreen = false })
-                wide && maxWidth >= SideBySideMinWidth -> LandscapeNowPlaying(graph, coordinator, onClose, onFullscreen = { fullscreen = true })
+                wide && maxWidth >= SideBySideMinWidth -> LandscapeNowPlaying(graph, coordinator, closeAnimated, onFullscreen = { fullscreen = true })
                 else -> PortraitNowPlaying(
                     graph,
                     coordinator,
-                    onClose,
+                    closeAnimated,
                     onFullscreen = { fullscreen = true },
                     videoHeight = if (wide) minOf(maxWidth * 9f / 16f, maxHeight * WideStackedVideoShare) else null,
                 )
@@ -500,8 +552,11 @@ fun NowPlayingScreen(
     }
     SwipeDownDismissBox(
         onDismiss = onClose,
-        modifier = Modifier.then(if (fullscreen) Modifier else Modifier.statusBarsPadding()).fillMaxSize(),
-        onPeek = onPeek,
+        modifier = Modifier
+            .graphicsLayer { translationY = enter.value * size.height }
+            .then(if (fullscreen) Modifier else Modifier.statusBarsPadding())
+            .fillMaxSize(),
+        onPeek = { peek -> onPeek(if (entering || closing) 1f else peek) },
         enabled = platformUsesTouch && !desktopLayoutHole,
     ) {
         // No full-screen fill: the video hole is opaque (TextureView) and the chrome paints
@@ -798,7 +853,7 @@ private fun PortraitNowPlaying(
         ) {
             item {
                 Box(Modifier.fillMaxWidth()) {
-                if (audioOnly) AmbientArtBackdrop(current?.displayThumbnailUrl)
+                if (audioOnly) AmbientArtBackdrop(current?.displayThumbnailUrl, seed = current?.displayTitle)
                 Column(Modifier.fillMaxWidth()) {
                     if (audioOnly) {
                         SquareAlbumArt(
@@ -807,6 +862,7 @@ private fun PortraitNowPlaying(
                             onNext = { player.skipNext() },
                             onPrevious = { player.skipPrev() },
                             modifier = Modifier.padding(top = 8.dp),
+                            seed = current?.displayTitle,
                         )
                     }
                     Column(
@@ -816,14 +872,12 @@ private fun PortraitNowPlaying(
                         // The title slides up and fades in on every track change, as in YouTube Music.
                         AnimatedContent(
                             targetState = current?.displayTitle.orEmpty(),
-                            transitionSpec = {
-                                (fadeIn(tween(240)) + slideInVertically(tween(240)) { it / 3 }) togetherWith fadeOut(tween(120))
-                            },
+                            transitionSpec = { MusicoMotion.titleSwap() },
                             label = "nowPlayingTitle",
                         ) { title ->
                             Text(
                                 title,
-                                style = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = DesignColors.InkStrong),
+                                style = TextStyle(fontSize = if (audioOnly) 22.sp else 20.sp, fontWeight = FontWeight.ExtraBold, color = DesignColors.InkStrong),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 textAlign = if (audioOnly) TextAlign.Start else TextAlign.Center,
@@ -832,12 +886,13 @@ private fun PortraitNowPlaying(
                         ArtistLine(
                             current,
                             status,
-                            TextStyle(fontSize = 13.sp, color = DesignColors.InkSecondary),
+                            TextStyle(fontSize = if (audioOnly) DesignType.Body else DesignType.Label, color = DesignColors.InkSecondary),
                             Modifier.padding(top = 5.dp),
                         )
                     }
                     SeekBar(player, progress)
-                    TransportRow(coordinator, status.showsPause())
+                    // Audio-only is artwork-first: a larger primary control under the cover.
+                    TransportRow(coordinator, status.showsPause(), playSize = if (audioOnly) 72.dp else 64.dp)
                 }
                 }
             }
@@ -1094,7 +1149,7 @@ private fun BoxScope.AutoHidingOverlay(
     if (seekPulse != null && armed) {
         Box(Modifier.fillMaxSize()) { SeekPulseOverlay(seekPulse) }
     }
-    AnimatedVisibility(visible = show, enter = fadeIn(tween(160)), exit = fadeOut(tween(220))) {
+    AnimatedVisibility(visible = show, enter = fadeIn(MusicoMotion.enter(MusicoMotion.Quick)), exit = fadeOut(MusicoMotion.exit(MusicoMotion.Standard))) {
         Box(Modifier.fillMaxSize(), content = content)
     }
 }
@@ -2161,11 +2216,11 @@ private fun lyricsSearchUrl(item: PlayableItem): String {
 private fun SeekBar(player: io.github.yeasirrifat.musico.player.Player, progress: Progress) {
     var scrubMs by remember { mutableStateOf<Long?>(null) }
     val labelProgress = scrubMs?.let { progress.copy(positionMs = it) } ?: progress
-    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 2.dp)) {
-        SeekSlider(player, progress, trackColor = DesignColors.OutlineSoft, onScrubMs = { scrubMs = it })
+    Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 2.dp)) {
+        SeekSlider(player, progress, trackColor = DesignColors.OutlineSoft, onScrubMs = { scrubMs = it }, barHeight = 32.dp)
         MediaLtr {
-            Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                val timeStyle = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = DesignColors.InkSecondary)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                val timeStyle = TextStyle(fontSize = DesignType.Caption, fontWeight = FontWeight.SemiBold, color = DesignColors.InkSecondary)
                 Text(labelProgress.progressLabel.orEmpty(), style = timeStyle, modifier = Modifier.a11ySilent())
                 Spacer(Modifier.weight(1f))
                 DurationLabel(player, progress, timeStyle)
@@ -2187,7 +2242,7 @@ internal fun DurationLabel(
     }
     Text(
         text,
-        style = if (progress.highlightDuration) style.copy(color = DesignColors.Accent) else style,
+        style = if (progress.highlightDuration) style.copy(color = DesignColors.AccentText) else style,
         modifier = if (progress.durationIsLive && progress.seekable) {
             Modifier.clickable(role = Role.Button) { player.seekTo(progress.durationMs.coerceAtLeast(0L)) }
         } else {
@@ -2206,6 +2261,7 @@ internal fun SeekSlider(
     bufferedColor: Color = DesignColors.Accent.copy(alpha = 0.35f),
     onScrubMs: ((Long?) -> Unit)? = null,
     modifier: Modifier = Modifier,
+    barHeight: Dp = 20.dp,
 ) {
     val durationMs = progress.durationMs
     val skipSegments by player.skipSegments.collectAsStateWithLifecycle()
@@ -2222,6 +2278,7 @@ internal fun SeekSlider(
             trackColor = trackColor,
             skipFractions = skipSegmentFractions(skipSegments, durationMs),
             modifier = modifier.fillMaxWidth(),
+            barHeight = barHeight,
             a11y = seekBarA11y(progress),
         )
     }
@@ -2432,12 +2489,12 @@ private fun QueueHeader(
     ) {
         Text(
             stringResource(Res.string.up_next),
-            style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Bold, color = DesignColors.Ink),
+            style = TextStyle(fontSize = DesignType.BodyLarge, fontWeight = FontWeight.Bold, color = DesignColors.Ink),
             modifier = Modifier.semantics { heading() },
         )
         Text(
             "${currentIndex + 1} / $total",
-            style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = DesignColors.InkFaint),
+            style = TextStyle(fontSize = DesignType.Label, fontWeight = FontWeight.SemiBold, color = DesignColors.InkFaint),
             modifier = Modifier.spokenAs(stringResource(Res.string.play_again_track_of, currentIndex + 1, total)),
         )
         if (onLocateCurrent != null) {
@@ -2504,16 +2561,25 @@ private fun QueueRow(
         backgroundContent = {
             if (swipeState.dismissDirection != SwipeToDismissBoxValue.Settled) {
                 Box(
-                    Modifier.fillMaxSize().background(DesignColors.SurfaceDim).padding(horizontal = 16.dp),
+                    Modifier
+                        .fillMaxSize()
+                        .background(DesignColors.Accent.copy(alpha = if (DesignColors.isDark) 0.22f else 0.14f))
+                        .padding(horizontal = 20.dp),
                     contentAlignment = Alignment.CenterStart,
                 ) {
-                    Icon(Icons.Outlined.Delete, null, Modifier.size(20.dp), tint = DesignColors.InkSecondary)
+                    Icon(Icons.Outlined.Delete, null, Modifier.size(22.dp), tint = DesignColors.Accent)
                 }
             }
         },
         modifier = Modifier
             .zIndex(if (dragging) 1f else 0f)
-            .graphicsLayer { translationY = if (dragging) dragState.dragOffset else 0f },
+            .graphicsLayer {
+                translationY = if (dragging) dragState.dragOffset else 0f
+                // The picked-up row lifts a little under the finger.
+                val lift = if (dragging) 1.02f else 1f
+                scaleX = lift
+                scaleY = lift
+            },
         enableDismissFromEndToStart = false,
         gesturesEnabled = dragState.draggingIndex == null,
     ) {
@@ -2536,6 +2602,12 @@ private fun QueueRowContent(
     modifier: Modifier = Modifier,
 ) {
     val sub = listOfNotNull(item.displayDuration, item.displaySubtitle).joinToString(" · ")
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val highlight by animateColorAsState(
+        if (current) DesignColors.Accent.copy(alpha = if (DesignColors.isDark) 0.16f else 0.10f) else Color.Transparent,
+        MusicoMotion.move(),
+        label = "queueRowHighlight",
+    )
     val playLabel = stringResource(Res.string.cd_play)
     val videoId = (item as? PlayableItem.YtMedia)?.videoId
     val offline = videoId != null && videoId in LocalAvailableOffline.current
@@ -2549,19 +2621,21 @@ private fun QueueRowContent(
     Row(
         Modifier
             .fillMaxWidth()
+            .padding(horizontal = 8.dp)
             .then(
                 when {
-                    dragging -> Modifier.shadow(4.dp).background(DesignColors.SurfaceElevated)
+                    dragging -> Modifier.shadow(8.dp, RoundedCornerShape(DesignCorners.Floating)).background(DesignColors.SurfaceElevated)
                     swiping -> Modifier.background(DesignColors.Surface)
                     else -> Modifier
                 },
             )
-            .then(if (current) Modifier.background(DesignColors.Accent.copy(alpha = 0.1f)) else Modifier)
+            .clip(RoundedCornerShape(DesignCorners.Floating))
+            .background(highlight)
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .then(modifier)
             .clickable(role = Role.Button, onClickLabel = playLabel) { coordinator.player.playAt(index) }
             .a11yRowLabel(label)
-            .padding(horizontal = 16.dp, vertical = if (large) 10.dp else 8.dp),
+            .padding(horizontal = 8.dp, vertical = if (large) 10.dp else 8.dp),
         horizontalArrangement = Arrangement.spacedBy(if (large) 12.dp else 8.dp),
         verticalAlignment = Alignment.Top,
     ) {
@@ -2573,7 +2647,10 @@ private fun QueueRowContent(
                 .size(18.dp)
                 .pointerInput(dragState, index) {
                     detectDragGestures(
-                        onDragStart = { dragState.start(index) },
+                        onDragStart = {
+                            haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                            dragState.start(index)
+                        },
                         onDragEnd = dragState::end,
                         onDragCancel = dragState::end,
                     ) { change, amount ->
@@ -2584,11 +2661,15 @@ private fun QueueRowContent(
             tint = if (current) DesignColors.Accent else DesignColors.Outline,
         )
         Box(
-            Modifier.size(if (large) 60.dp else 48.dp).clip(RoundedCornerShape(8.dp)).a11ySilent(),
+            Modifier.size(if (large) 60.dp else 52.dp).clip(RoundedCornerShape(DesignCorners.ThumbSmall)).a11ySilent(),
             contentAlignment = Alignment.Center,
         ) {
-            ArtImage(item.displayThumbnailUrl, RoundedCornerShape(8.dp)) {
-                ThumbPlaceholder(Icons.Outlined.Image, 18.dp)
+            ArtImage(item.displayThumbnailUrl, RoundedCornerShape(DesignCorners.ThumbSmall), seed = item.displayTitle)
+            // The playing track says so on its own cover: live bars while playing, still bars when paused.
+            if (current) {
+                Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.38f)), contentAlignment = Alignment.Center) {
+                    PlayingBars(coordinator)
+                }
             }
             if (offline) AvailableOfflineMark(Modifier.align(Alignment.TopStart))
         }
@@ -2596,9 +2677,9 @@ private fun QueueRowContent(
             Text(
                 item.displayTitle,
                 style = TextStyle(
-                    fontSize = if (large) 14.sp else 12.5.sp,
+                    fontSize = if (large) DesignType.Body else 12.5.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = if (current) DesignColors.Accent else DesignColors.Ink,
+                    color = if (current) DesignColors.AccentText else DesignColors.Ink,
                 ),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -2614,6 +2695,48 @@ private fun QueueRowContent(
             }
         }
         MoreMenu(queueItemActions(coordinator, index, item, current))
+    }
+}
+
+/** Three equaliser bars: they move while the player is playing and rest low when it is paused. */
+@Composable
+private fun PlayingBars(coordinator: PlaybackCoordinator) {
+    val status by coordinator.player.status.collectAsStateWithLifecycle()
+    val playing = status.showsPause()
+    val periods = intArrayOf(520, 720, 610)
+    val levels = if (playing) {
+        val transition = androidx.compose.animation.core.rememberInfiniteTransition(label = "playingBars")
+        periods.map { period ->
+            transition.animateFloat(
+                initialValue = 0.25f,
+                targetValue = 1f,
+                animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+                    tween(period, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+                    androidx.compose.animation.core.RepeatMode.Reverse,
+                ),
+                label = "playingBar",
+            )
+        }
+    } else {
+        null
+    }
+    Row(
+        Modifier.height(16.dp).a11ySilent(),
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+        verticalAlignment = Alignment.Bottom,
+    ) {
+        periods.indices.forEach { bar ->
+            Box(
+                Modifier
+                    .width(3.dp)
+                    .height(16.dp)
+                    .graphicsLayer {
+                        scaleY = levels?.get(bar)?.value ?: 0.3f
+                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)
+                    }
+                    .background(Color.White, RoundedCornerShape(1.5.dp)),
+            )
+        }
     }
 }
 

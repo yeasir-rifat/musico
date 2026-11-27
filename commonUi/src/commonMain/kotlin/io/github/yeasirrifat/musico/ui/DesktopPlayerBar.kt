@@ -46,7 +46,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.yeasirrifat.musico.player.LoopMode
 import io.github.yeasirrifat.musico.player.PlayableItem
@@ -151,14 +150,14 @@ private fun BarNowPlaying(
         Column(Modifier.weight(1f)) {
             Text(
                 item.displayTitle,
-                style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = DesignColors.Ink),
+                style = TextStyle(fontSize = DesignType.Body, fontWeight = FontWeight.SemiBold, color = DesignColors.Ink),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             artistText(item, status)?.let {
                 Text(
                     it,
-                    style = TextStyle(fontSize = 12.sp, color = DesignColors.InkSecondary),
+                    style = TextStyle(fontSize = DesignType.Caption, color = DesignColors.InkSecondary),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -207,7 +206,7 @@ private fun BarTransport(coordinator: PlaybackCoordinator, modifier: Modifier) {
                 horizontalArrangement = Arrangement.spacedBy(DesignSpacing.Space8),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                val timeStyle = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = DesignColors.InkSecondary)
+                val timeStyle = TextStyle(fontSize = DesignType.Micro, fontWeight = FontWeight.SemiBold, color = DesignColors.InkSecondary)
                 val shown = scrubMs?.let { progress.copy(positionMs = it) } ?: progress
                 Text(shown.progressLabel.orEmpty(), style = timeStyle, modifier = Modifier.a11ySilent())
                 Box(Modifier.weight(1f)) {

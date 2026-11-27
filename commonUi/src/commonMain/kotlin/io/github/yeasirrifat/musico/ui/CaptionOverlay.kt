@@ -1,8 +1,6 @@
 package io.github.yeasirrifat.musico.ui
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -42,7 +40,7 @@ fun CaptionOverlay(lines: List<CaptionLine>, look: CaptionLook, modifier: Modifi
     val frame = strip.advance(lines)
     val scroll = remember(frame.generation) { Animatable(if (frame.tailCount > 0) 1f else 0f) }
     LaunchedEffect(frame.generation) {
-        scroll.animateTo(0f, tween(durationMillis = 280, easing = FastOutSlowInEasing))
+        scroll.animateTo(0f, MusicoMotion.move())
     }
 
     Layout(

@@ -20,7 +20,6 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 
 /**
  * The app's universal text input: no background box — just a floating label (sits like a placeholder
@@ -57,7 +56,7 @@ fun AppTextField(
         focusedIndicatorColor = DesignColors.Accent,
         unfocusedIndicatorColor = DesignColors.OutlineSoft,
         errorIndicatorColor = MaterialTheme.colorScheme.error,
-        focusedLabelColor = DesignColors.Accent,
+        focusedLabelColor = DesignColors.AccentText,
         unfocusedLabelColor = DesignColors.InkSecondary,
         errorLabelColor = MaterialTheme.colorScheme.error,
         focusedTextColor = DesignColors.Ink,
@@ -68,7 +67,7 @@ fun AppTextField(
         onValueChange = onValueChange,
         modifier = modifier.fillMaxWidth().focusRequester(focusRequester).tvTextFieldDpad(singleLine),
         singleLine = singleLine,
-        textStyle = TextStyle(fontSize = 15.sp, color = DesignColors.Ink),
+        textStyle = TextStyle(fontSize = DesignType.BodyLarge, color = DesignColors.Ink),
         cursorBrush = SolidColor(if (isError) MaterialTheme.colorScheme.error else DesignColors.Accent),
         keyboardOptions = keyboardOptions,
         keyboardActions = keyboardActions,

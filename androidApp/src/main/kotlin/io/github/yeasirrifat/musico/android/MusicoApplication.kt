@@ -449,7 +449,7 @@ class MusicoApplication : Application() {
 
         // Thumbnails: everything is a fetcher — http on a cache-less client (originals stream to
         // the fetcher's disk cache, decode from file) + local files + art:// embedded covers via
-        // the bundled ffmpeg (absent binary keeps art:// unresolved → placeholders). Memory budget
+        // the bundled ffmpeg (an absent binary falls back to the platform's [nativeArtFetcher]). Memory budget
         // scales with the device's heap class; onTrimMemory (below) sheds it under pressure.
         val ffmpegBin = File(applicationInfo.nativeLibraryDir, "libffmpeg.so")
             .takeIf { it.exists() }?.absolutePath
@@ -463,17 +463,25 @@ class MusicoApplication : Application() {
             fetchers = listOfNotNull(
                 imageNetworkFetcher,
                 fileFetcher(),
-                ffmpegBin?.let {
+                run {
                     val artLogger = rootLogger.fork("local-art")
-                    mediaStoreArtFetcher(
-                        FfmpegMetadataGetter(it, AndroidFfInputResolver(contentResolver)),
-                        mediaStore,
-                        loaderYoutubeArt { checkNotNull(loaderRef) },
-                        artLogger,
-                        coverCache = ImageSourceCache(FileSystem.SYSTEM, cacheDir.resolve("image-cover-cache").toOkioPath(), 32L * 1024 * 1024),
-                        frameFallback = PlatformVideoFrameExtractor(this, artLogger),
-                        extractorVersion = BuildConfig.VERSION_CODE.toString(),
-                    )
+                    val youtubeArt = loaderYoutubeArt { checkNotNull(loaderRef) }
+                    if (ffmpegBin != null) {
+                        mediaStoreArtFetcher(
+                            FfmpegMetadataGetter(ffmpegBin, AndroidFfInputResolver(contentResolver)),
+                            mediaStore,
+                            youtubeArt,
+                            artLogger,
+                            coverCache = ImageSourceCache(FileSystem.SYSTEM, cacheDir.resolve("image-cover-cache").toOkioPath(), 32L * 1024 * 1024),
+                            frameFallback = PlatformVideoFrameExtractor(this, artLogger),
+                            extractorVersion = BuildConfig.VERSION_CODE.toString(),
+                        )
+                    } else {
+                        // No ffmpeg binary in this build: art:// is still resolved (YouTube thumbs, embedded
+                        // covers and video frames through the platform) instead of every local thumb staying blank.
+                        artLogger.log(Logger.Level.WARN, "libffmpeg.so not found in ${applicationInfo.nativeLibraryDir}; using the platform art fetcher")
+                        nativeArtFetcher(this, mediaStore, youtubeArt, PlatformVideoFrameExtractor(this, artLogger), artLogger)
+                    }
                 },
             ),
             scaledCache = DiskScaledImageCache(FileSystem.SYSTEM, cacheDir.resolve("image-scaled-cache").toOkioPath()),

@@ -235,7 +235,7 @@ private fun CatalogueList() {
                 ActionIcon(Icons.Default.MoreVert, "more") {}
                 ActionIcon(Icons.Default.PlayArrow, "play", iconSize = 26.dp, hitSize = 40.dp) {}
                 ActionIcon(painterResource(Res.drawable.ic_sleep_timer), "sleep", tint = DesignColors.Accent) {}
-                ActionIcon(Icons.Default.SkipNext, "next", enabled = false, tint = DesignColors.InkFaint) {}
+                ActionIcon(Icons.Default.SkipNext, "next", enabled = false) {}
             }
         }
 

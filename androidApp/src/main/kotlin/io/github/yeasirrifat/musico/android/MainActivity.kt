@@ -822,9 +822,17 @@ class MainActivity : FragmentActivity() {
                 graph.logger?.log(Logger.Level.WARN, "open-with display name failed", e)
                 null
             }
+            // The cover is resolved up front so the queue item carries its art url on every surface.
+            val artUrl = try {
+                withContext(Dispatchers.IO) { externalFileArtUrl(this@MainActivity, uri, graph.logger) }
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                graph.logger?.log(Logger.Level.WARN, "open-with artwork probe failed", e)
+                null
+            }
             graph.temporaryUris.update { it + uri.toString() }
             graph.player.setQueue(
-                listOf(PlayableItem.LocalMedia(uri = uri.toString(), title = title)),
+                listOf(PlayableItem.LocalMedia(uri = uri.toString(), title = title, thumbnailUrl = artUrl)),
                 origin = io.github.yeasirrifat.musico.player.QueueOrigin.File,
             )
             graph.pip.nowPlayingOpen.value = true

@@ -1546,7 +1546,7 @@ internal fun PlaylistNameDialog(
         canScrollForward = false,
         buttons = {
             DialogSecondaryButton(stringResource(Res.string.dialog_cancel), enabled = !busy, onClick = dismiss)
-            TextButton(enabled = canSubmit, onClick = submit) { Text(confirmLabel, color = DesignColors.Accent) }
+            TextButton(enabled = canSubmit, onClick = submit) { Text(confirmLabel, color = DesignColors.AccentText) }
         },
     ) {
         AppTextField(
@@ -1648,7 +1648,7 @@ internal fun AddToPlaylistDialog(
         } else {
             LazyColumn(state = listState, modifier = Modifier.fillMaxWidth()) {
                 item("new") {
-                    PlaylistPickRow(Icons.Default.Add, stringResource(Res.string.add_to_playlist_new), DesignColors.Accent) { creating = true }
+                    PlaylistPickRow(Icons.Default.Add, stringResource(Res.string.add_to_playlist_new), DesignColors.AccentText) { creating = true }
                 }
                 items(loaded, key = { it.id }) { pl ->
                     PlaylistPickRow(Icons.AutoMirrored.Filled.PlaylistPlay, pl.name, DesignColors.Ink) {
@@ -1891,7 +1891,7 @@ internal fun SongRow(
     }
 }
 
-private val SongRowCorner = 10.dp
+private val SongRowCorner = DesignCorners.ThumbSmall
 private val SelectableSongRowVertical = 6.dp // 8dp less the 2dp inset: the same row height as elsewhere
 
 /** A selection action waiting on its dialog, over the songs it was opened for; [onDone] ends that selection. */

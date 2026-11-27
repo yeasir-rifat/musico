@@ -51,6 +51,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -455,13 +456,14 @@ internal fun EmptyState(
     modifier: Modifier = Modifier,
     title: String? = null,
     actionLabel: String = stringResource(Res.string.reload),
+    icon: ImageVector = Icons.Outlined.Inbox,
     onSecondaryReload: (() -> Unit)? = null,
     onReload: (() -> Unit)?,
 ) {
     CenteredBox(modifier) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(
-                Icons.Outlined.Inbox,
+                icon,
                 null,
                 Modifier.size(56.dp).padding(bottom = 4.dp),
                 tint = DesignColors.PlaceholderIcon,
@@ -469,7 +471,7 @@ internal fun EmptyState(
             if (title != null) {
                 Text(
                     title,
-                    style = TextStyle(fontSize = 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
+                    style = TextStyle(fontSize = DesignType.Title, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
                     color = DesignColors.InkStrong,
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 )

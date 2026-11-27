@@ -429,7 +429,8 @@ fun YtFeedItem.toYtMedia() = PlayableItem.YtMedia(
     title = title,
     artist = channelTitle,
     channelUrl = channelUrl,
-    thumbnailUrl = thumbs.firstOrNull()?.url,
+    // A video with no listed thumbnails still has its id's stable one, so no queue surface is left without art.
+    thumbnailUrl = thumbs.firstOrNull()?.url ?: youtubeThumbUrl(id),
     duration = duration,
     durationMs = durationMs,
     live = live,
