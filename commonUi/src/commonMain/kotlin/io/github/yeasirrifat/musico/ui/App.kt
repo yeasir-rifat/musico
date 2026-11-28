@@ -1141,8 +1141,8 @@ private fun AppRoot(
                                                 if (section == AppSection.YtMusic) {
                                                     YtMusicAppBar(
                                                         account = account,
-                                                        onBell = {},
                                                         onProfile = { if (!railWindow) scope.launch { drawer.open() } },
+                                                        onMenu = if (railWindow) null else { { scope.launch { drawer.open() } } },
                                                     )
                                                 } else DesignAppBar(
                                                     // YouTube shows its brand icon + name; the active
@@ -1342,8 +1342,13 @@ private fun AppRoot(
                                     androidx.compose.animation.AnimatedVisibility(
                                         visible = visible,
                                         modifier = Modifier.onSizeChanged { ytNavHeightPx = it.height },
-                                        enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.expandVertically(),
-                                        exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.shrinkVertically(),
+                                        // Anchored to the bottom edge: the bar sits at the screen bottom, so folding toward
+                                        // the top (the default) slid the icons down while it shrank. Bottom-anchored, the
+                                        // icons stay put and only fade while the bar's top edge sweeps past them.
+                                        enter = androidx.compose.animation.fadeIn() +
+                                            androidx.compose.animation.expandVertically(expandFrom = Alignment.Bottom),
+                                        exit = androidx.compose.animation.fadeOut() +
+                                            androidx.compose.animation.shrinkVertically(shrinkTowards = Alignment.Bottom),
                                     ) {
                                         YtMusicBottomBar(
                                             tab = ytMusicTab.value,

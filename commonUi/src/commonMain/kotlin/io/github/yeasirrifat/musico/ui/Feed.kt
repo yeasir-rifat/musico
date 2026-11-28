@@ -412,7 +412,7 @@ fun FeedList(
                 if (s.sections.all { it.items.isEmpty() }) {
                     Column(modifier) {
                         topContent?.invoke()
-                        FeedChips(s, pager)
+                        FeedChips(s, pager, whiteChips = musicShelves)
                         // The source's own explainer (anonymous Home's "Try searching to get
                         // started") beats the surface's generic empty text.
                         if (emptyAction != null) {
@@ -619,7 +619,7 @@ private fun FeedSections(
             if (topContent != null) item { topContent() }
             // A 0-height chip slot at index 0 makes firstVisibleItemIndex > 0 while still at the top.
             val hasChips = state.chips.isNotEmpty() || state.sort.isNotEmpty()
-            if (hasChips) item { FeedChips(state, pager) }
+            if (hasChips) item { FeedChips(state, pager, whiteChips = musicShelves) }
             if (topContent == null && !hasChips) {
                 // Nothing above the first item (search results, channel content tabs) — the
                 // mockups give the feed a small inset under the app bar (search.html .grid).
@@ -968,7 +968,7 @@ private fun rememberChannelSubscriber(coordinator: PlaybackCoordinator): ((chann
  *  everywhere else). A sort menu, when the page publishes one, rides inline at the end either way. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun FeedChips(state: Pager.State.Ready, pager: Pager) {
+private fun FeedChips(state: Pager.State.Ready, pager: Pager, whiteChips: Boolean = false) {
     if (state.chips.isEmpty() && state.sort.isEmpty()) return
     // Keep-content reload either way: the list stays put with the tapped chip spinning, so a
     // failed chip fetch keeps the current data (error → snackbar) instead of blanking the screen.
@@ -981,7 +981,7 @@ private fun FeedChips(state: Pager.State.Ready, pager: Pager) {
             verticalArrangement = Arrangement.spacedBy(DesignSpacing.Space8),
         ) {
             state.chips.forEach { chip ->
-                FeedChip(chip.title, selected = chip.selected, loading = chip.isReloading(state)) { pager.reload(chip.token) }
+                FeedChip(chip.title, selected = chip.selected, loading = chip.isReloading(state), whiteStyle = whiteChips) { pager.reload(chip.token) }
             }
             if (state.sort.isNotEmpty()) {
                 FeedSortMenu(state.sort) { token -> pager.reload(token) }
@@ -997,7 +997,7 @@ private fun FeedChips(state: Pager.State.Ready, pager: Pager) {
         horizontalArrangement = Arrangement.spacedBy(DesignSpacing.Space8),
     ) {
         items(state.chips) { chip ->
-            FeedChip(chip.title, selected = chip.selected, loading = chip.isReloading(state)) { pager.reload(chip.token) }
+            FeedChip(chip.title, selected = chip.selected, loading = chip.isReloading(state), whiteStyle = whiteChips) { pager.reload(chip.token) }
         }
         if (state.sort.isNotEmpty()) {
             item { FeedSortMenu(state.sort) { token -> pager.reload(token) } }
@@ -1061,12 +1061,34 @@ private fun YtChip.isReloading(state: Pager.State.Ready): Boolean =
  *  when [selected] only emphasizes an action, so screen readers don't call it selected. [loading]
  *  spins after the title while the page it filters to loads. */
 @Composable
-fun FeedChip(title: String, selected: Boolean, choice: Boolean = true, loading: Boolean = false, onClick: (() -> Unit)?) {
+fun FeedChip(
+    title: String,
+    selected: Boolean,
+    choice: Boolean = true,
+    loading: Boolean = false,
+    /** White chip with black text (YT Music's mood chips); selected inverts to black with white text. */
+    whiteStyle: Boolean = false,
+    /** Selected = white fill with black text; unselected = no fill (transparent) with the theme's ink text. */
+    transparentUnselected: Boolean = false,
+    onClick: (() -> Unit)?,
+) {
     // YouTube's filter chips: a filled grey chip, inverted (white on dark / black on light) when selected.
     // The colors glide between selected and not, so a tap reads as a state change rather than a cut.
     val chipMotion = MusicoMotion.move<Color>(MusicoMotion.Quick)
-    val contentColor by animateColorAsState(if (selected) DesignColors.OnInk else DesignColors.Ink, chipMotion, label = "chipContent")
-    val chipColor by animateColorAsState(if (selected) DesignColors.InkStrong else DesignColors.FieldPill, chipMotion, label = "chipFill")
+    val contentTarget = when {
+        transparentUnselected -> if (selected) Color.Black else DesignColors.Ink
+        whiteStyle -> if (selected) Color.White else Color.Black
+        selected -> DesignColors.OnInk
+        else -> DesignColors.Ink
+    }
+    val chipTarget = when {
+        transparentUnselected -> if (selected) Color.White else Color.Transparent
+        whiteStyle -> if (selected) Color.Black else Color.White
+        selected -> DesignColors.InkStrong
+        else -> DesignColors.FieldPill
+    }
+    val contentColor by animateColorAsState(contentTarget, chipMotion, label = "chipContent")
+    val chipColor by animateColorAsState(chipTarget, chipMotion, label = "chipFill")
     val shape = RoundedCornerShape(8.dp)
     ChipTapArea(onClick, selected = selected.takeIf { choice }) { indication ->
         Row(

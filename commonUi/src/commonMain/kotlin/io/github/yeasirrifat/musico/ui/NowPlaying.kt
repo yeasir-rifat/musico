@@ -38,6 +38,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -60,6 +61,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ClosedCaption
 import androidx.compose.material.icons.filled.CropFree
 import androidx.compose.material.icons.filled.DragHandle
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.FastRewind
@@ -614,10 +616,11 @@ fun NowPlayingScreen(
                     clip = true
                 }
             }
-            .then(if (fullscreen) Modifier else Modifier.statusBarsPadding())
             .fillMaxSize(),
         onPeek = { peek -> onPeek(if (entering || closing || rise?.dragging == true) 1f else peek) },
         enabled = platformUsesTouch && !desktopLayoutHole,
+        // Pulled down toward the mini player, the sheet's top corners round off like the capsule it becomes.
+        topCornerRadius = if (fullscreen) 0.dp else 32.dp,
     ) {
         // No full-screen fill: the video hole is opaque (TextureView) and the chrome paints
         // Surface itself. A wrapping Surface under the picture is 1× overdraw on every pixel.
@@ -632,22 +635,22 @@ fun NowPlayingScreen(
                     if (fullscreen || desktopLayoutHole) {
                         Modifier
                     } else {
-                        // Painted up under the status bar too, so the tint runs to the top edge.
+                        // The box spans the status bar too (its padding is applied after this paint), so the
+                        // tint runs to the top edge and the pulled-down sheet's rounded corners sit at the real top.
                         Modifier.drawBehind {
                             drawRect(
                                 brush = Brush.verticalGradient(
                                     0f to artTint,
                                     0.55f to lerp(artTint, tintBottom, 0.6f),
                                     1f to tintBottom,
-                                    startY = -statusBarTop,
+                                    startY = 0f,
                                     endY = size.height,
                                 ),
-                                topLeft = Offset(0f, -statusBarTop),
-                                size = Size(size.width, size.height + statusBarTop),
                             )
                         }
                     },
-                ).onPreviewKeyEvent { event ->
+                ).then(if (fullscreen) Modifier else Modifier.statusBarsPadding())
+                .onPreviewKeyEvent { event ->
                     if (event.type == KeyEventType.KeyDown && VideoOverlayNative.armed) VideoOverlayNative.show()
                     false
                 },
@@ -896,7 +899,14 @@ private fun PortraitNowPlaying(
             .windowInsetsPadding(WindowInsets.navigationBars)
             .then(if (desktopLayoutHole) Modifier.background(Color.Transparent) else Modifier),
     ) {
-        PlayerTopBar(coordinator, sleepMs, onClose)
+        // YouTube Music's queue sheet: once the queue has scrolled over the cover, the top bar gives way to a
+        // compact now-playing row (cover, title, artist, prev / play / next). Tapping the row brings the
+        // full player back.
+        if (audioOnly && controlsOnVideo) {
+            QueueMiniHeader(coordinator, status, current) { scope.launch { listState.animateScrollToItem(0) } }
+        } else {
+            PlayerTopBar(coordinator, sleepMs, onClose)
+        }
 
         // Video surface — the shell's shared container; each engine shows/hides its own picture.
         // Black: HW overlay letterbox is transparent, so this fill is the bars.
@@ -1008,12 +1018,21 @@ private fun PortraitNowPlaying(
                 val headerColor by animateColorAsState(
                     if (pinned) pinnedTone else pinnedTone.copy(alpha = 0f),
                 )
+                val sheetShape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
                 Column(
                     Modifier.fillMaxWidth().then(
-                        if (pinned) Modifier.shadow(headerShadow).background(headerColor)
+                        if (pinned) Modifier.shadow(headerShadow, sheetShape).clip(sheetShape).background(headerColor)
                         else Modifier,
                     ),
                 ) {
+                    if (pinned && audioOnly) {
+                        Box(
+                            Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp)
+                                .size(width = 36.dp, height = 4.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(DesignColors.InkFaint),
+                        )
+                    }
                     if (video != null) {
                         PlayerPaneTabs(commentsSelected = commentsOpen, onSelect = { showComments = it })
                     }
@@ -1036,6 +1055,63 @@ private fun PortraitNowPlaying(
     }
 }
 
+/** The compact now-playing row that replaces the player's top bar while the queue is scrolled over the cover. */
+@Composable
+private fun QueueMiniHeader(
+    coordinator: PlaybackCoordinator,
+    status: PlaybackStatus,
+    current: PlayableItem?,
+    onExpand: () -> Unit,
+) {
+    val player = coordinator.player
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Button, onClick = onExpand)
+            // Same 40dp row height as [PlayerTopBar], so swapping the two never shifts the list under them.
+            .padding(start = 16.dp, end = 8.dp)
+            .heightIn(min = 40.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(40.dp).clip(RoundedCornerShape(DesignCorners.ThumbSmall)).a11ySilent()) {
+            ArtImage(current?.displayThumbnailUrl, RoundedCornerShape(DesignCorners.ThumbSmall), seed = current?.displayTitle)
+        }
+        Column(Modifier.weight(1f)) {
+            Text(
+                current?.displayTitle.orEmpty(),
+                style = TextStyle(fontSize = DesignType.Body, fontWeight = FontWeight.Medium, color = DesignColors.InkStrong),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            ArtistLine(
+                current,
+                status,
+                TextStyle(fontSize = DesignType.Label, color = DesignColors.InkSecondary),
+                Modifier.padding(top = 2.dp),
+            )
+        }
+        ActionIcon(
+            Icons.Default.SkipPrevious,
+            stringResource(Res.string.cd_previous),
+            tint = DesignColors.InkStrong,
+            onClick = { player.skipPrev() },
+        )
+        ActionIcon(
+            if (status.showsPause()) Icons.Default.Pause else Icons.Default.PlayArrow,
+            stringResource(if (status.showsPause()) Res.string.cd_pause else Res.string.cd_play),
+            tint = DesignColors.InkStrong,
+            onClick = { player.togglePlay() },
+        )
+        ActionIcon(
+            Icons.Default.SkipNext,
+            stringResource(Res.string.cd_next),
+            tint = DesignColors.InkStrong,
+            onClick = { player.skipNext() },
+        )
+    }
+}
+
 /** The two panes under the player: the queue and, for a YouTube video, its comments. */
 @Composable
 private fun PlayerPaneTabs(commentsSelected: Boolean, onSelect: (comments: Boolean) -> Unit) {
@@ -1043,8 +1119,8 @@ private fun PlayerPaneTabs(commentsSelected: Boolean, onSelect: (comments: Boole
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        FeedChip(stringResource(Res.string.up_next), selected = !commentsSelected) { onSelect(false) }
-        FeedChip(stringResource(Res.string.video_details_comments), selected = commentsSelected) { onSelect(true) }
+        FeedChip(stringResource(Res.string.up_next), selected = !commentsSelected, transparentUnselected = true) { onSelect(false) }
+        FeedChip(stringResource(Res.string.video_details_comments), selected = commentsSelected, transparentUnselected = true) { onSelect(true) }
     }
 }
 
@@ -1870,7 +1946,7 @@ private fun PlayerTopBar(coordinator: PlaybackCoordinator, sleepMs: Long?, onClo
         SponsorBlockToggle(coordinator, rememberSponsorBlockState(coordinator))
         PlayerSleepTimerButton(coordinator, sleepMs)
         qualityChoices(player)?.let { choices ->
-            QualityChip(choices.label, choices.options, choices.selectedId) { player.selectVideoQuality(it) }
+            QualityChip(choices.label, choices.options, choices.selectedId, outline = Color.White) { player.selectVideoQuality(it) }
         }
         PlayerMoreMenu(coordinator)
     }
@@ -2725,7 +2801,7 @@ private fun QueueRowContent(
     focusRequester: FocusRequester? = null,
     modifier: Modifier = Modifier,
 ) {
-    val sub = listOfNotNull(item.displayDuration, item.displaySubtitle).joinToString(" · ")
+    val sub = listOfNotNull(item.displaySubtitle, item.displayDuration).joinToString(" • ")
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     val highlight by animateColorAsState(
         if (current) {
@@ -2753,46 +2829,25 @@ private fun QueueRowContent(
     ).joinToString(", ")
     Row(
         Modifier
+            // The playing row's highlight runs edge to edge (a flat band, no rounded card); the content
+            // keeps its 16dp inset through the padding applied after the background.
             .fillMaxWidth()
-            .padding(horizontal = 8.dp)
             .then(
                 when {
-                    dragging -> Modifier.shadow(8.dp, RoundedCornerShape(DesignCorners.Floating)).background(DesignColors.SurfaceElevated)
+                    dragging -> Modifier.shadow(8.dp).background(DesignColors.SurfaceElevated)
                     swiping -> Modifier.background(DesignColors.Surface)
                     else -> Modifier
                 },
             )
-            .clip(RoundedCornerShape(DesignCorners.Floating))
             .background(highlight)
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .then(modifier)
             .clickable(role = Role.Button, onClickLabel = playLabel) { coordinator.player.playAt(index) }
             .a11yRowLabel(label)
-            .padding(horizontal = 8.dp, vertical = if (large) 10.dp else 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(if (large) 12.dp else 8.dp),
-        verticalAlignment = Alignment.Top,
+            .padding(horizontal = 16.dp, vertical = if (large) 10.dp else 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (large) 12.dp else 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(
-            Icons.Default.DragHandle,
-            null,
-            Modifier
-                .align(Alignment.CenterVertically)
-                .size(18.dp)
-                .pointerInput(dragState, index) {
-                    detectDragGestures(
-                        onDragStart = {
-                            haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-                            dragState.start(index)
-                        },
-                        onDragEnd = dragState::end,
-                        onDragCancel = dragState::end,
-                    ) { change, amount ->
-                        change.consume()
-                        dragState.drag(amount.y)
-                    }
-                },
-            tint = if (current) DesignColors.Accent else DesignColors.Outline,
-        )
         Box(
             Modifier.size(if (large) 60.dp else 52.dp).clip(RoundedCornerShape(DesignCorners.ThumbSmall)).a11ySilent(),
             contentAlignment = Alignment.Center,
@@ -2812,7 +2867,7 @@ private fun QueueRowContent(
                 style = TextStyle(
                     fontSize = if (large) DesignType.Body else 12.5.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = if (current) DesignColors.AccentText else DesignColors.Ink,
+                    color = DesignColors.Ink,
                 ),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -2828,6 +2883,28 @@ private fun QueueRowContent(
             }
         }
         MoreMenu(queueItemActions(coordinator, index, item, current))
+        // YouTube Music's queue row then ends in a hamburger: press and drag it to reorder (swipe still removes).
+        Box(
+            Modifier
+                .align(Alignment.CenterVertically)
+                .size(40.dp)
+                .pointerInput(dragState, index) {
+                    detectDragGestures(
+                        onDragStart = {
+                            haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                            dragState.start(index)
+                        },
+                        onDragEnd = dragState::end,
+                        onDragCancel = dragState::end,
+                    ) { change, amount ->
+                        change.consume()
+                        dragState.drag(amount.y)
+                    }
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Icons.Default.Menu, null, Modifier.size(24.dp), tint = DesignColors.Ink)
+        }
     }
 }
 

@@ -128,6 +128,7 @@ import io.github.yeasirrifat.musico.ui.resources.cd_search
 import io.github.yeasirrifat.musico.ui.resources.cd_voice_search
 import io.github.yeasirrifat.musico.ui.resources.search_youtube
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
@@ -544,7 +545,13 @@ internal fun SearchInputBar(
         )
     }
     if (autoFocus) {
-        LaunchedEffect(Unit) { focusRequester.requestFocus() }
+        LaunchedEffect(Unit) {
+            // Wait out the page-push transition before raising the keyboard. The shell is padded by the IME
+            // inset, so opening the keyboard mid-transition resized the whole layout while the page was still
+            // sliding in — the visible "jump" when search opens. Focus first, once the page has settled.
+            delay(MusicoMotion.Standard.toLong())
+            focusRequester.requestFocus()
+        }
     }
 }
 
@@ -844,6 +851,9 @@ internal fun SwipeDownDismissBox(
     onPeek: (Float) -> Unit = {},
     /** Off without touch (nothing to swipe with) and on desktop, where a peek would show the transparent video hole. */
     enabled: Boolean = true,
+    /** While the content is pulled down it gets round top corners up to this radius (the sheet reads as a
+     *  card leaving, not a square-edged slab); 0 keeps it square. */
+    topCornerRadius: Dp = 0.dp,
     content: @Composable () -> Unit,
 ) {
     val peek = remember { Animatable(0f) }
@@ -912,7 +922,21 @@ internal fun SwipeDownDismissBox(
                         ),
                 )
             }
-            content()
+            val cornerMax = with(density) { topCornerRadius.toPx() }
+            Box(
+                if (cornerMax > 0f) {
+                    Modifier.graphicsLayer {
+                        // The corners grow over the first stretch of the pull so they are never a sudden pop.
+                        val r = cornerMax * (peekY / (cornerMax * 1.5f)).coerceIn(0f, 1f)
+                        if (r > 0.5f) {
+                            shape = RoundedCornerShape(topStart = r, topEnd = r, bottomEnd = 0f, bottomStart = 0f)
+                            clip = true
+                        }
+                    }
+                } else {
+                    Modifier
+                },
+            ) { content() }
         }
     }
 }

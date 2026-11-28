@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.foundation.layout.Spacer
@@ -29,9 +28,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Menu
+import io.github.yeasirrifat.musico.ui.resources.cd_menu
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Text
@@ -360,11 +360,16 @@ internal fun PlayPill(icon: ImageVector, label: String, filled: Boolean, modifie
 @Composable
 internal fun YtMusicAppBar(
     account: io.github.yeasirrifat.musico.dynamicengine.yt.YtAccountInfo?,
-    onBell: () -> Unit,
     onProfile: () -> Unit,
+    /** Opens the navigation drawer; null (rail layouts) shows no menu button. */
+    onMenu: (() -> Unit)? = null,
 ) {
     AppBarRow {
-        Spacer(Modifier.width(4.dp))
+        if (onMenu != null) {
+            ActionIcon(Icons.Default.Menu, stringResource(Res.string.cd_menu), tint = DesignColors.InkStrong, onClick = onMenu)
+        } else {
+            Spacer(Modifier.width(4.dp))
+        }
         Icon(YoutubeMusicBrandIcon, null, Modifier.size(32.dp), tint = Color.Unspecified)
         Text(
             "Music",
@@ -372,7 +377,6 @@ internal fun YtMusicAppBar(
             maxLines = 1,
             modifier = Modifier.weight(1f).semantics { heading() },
         )
-        ActionIcon(Icons.Outlined.Notifications, null, tint = DesignColors.InkStrong, onClick = onBell)
         Box(
             Modifier.size(32.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onProfile),
             contentAlignment = Alignment.Center,
@@ -432,10 +436,10 @@ private fun RowScope.BottomBarItem(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Box(Modifier.size(28.dp)) {
-            Crossfade(selected, label = "navIcon") { on ->
-                Icon(if (on) selectedIcon else icon, null, Modifier.fillMaxSize(), tint = tint)
-            }
+        // One Icon, swapped in place: a Crossfade/AnimatedContent re-measures and re-places the glyph while the
+        // two states overlap, which read as the icon hopping when the page changed. The tint still animates.
+        Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) {
+            Icon(if (selected) selectedIcon else icon, null, Modifier.size(28.dp), tint = tint)
         }
         Box(Modifier.height(16.dp), contentAlignment = Alignment.Center) {
             Text(

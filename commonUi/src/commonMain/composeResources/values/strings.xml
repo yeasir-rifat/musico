@@ -273,7 +273,7 @@
     </plurals>
 
     <!-- Now Playing -->
-    <string name="audio_only">Audio-only</string>
+    <string name="audio_only">Audio</string>
     <string name="video_quality_auto">Auto</string>
     <string name="captions_off">CC off</string>
     <string name="captions_auto_translate">Auto-translate</string>
