@@ -32,7 +32,6 @@ fun LinkPlayChooser(settings: SettingsStore, onPick: (LinkAction?) -> Unit) {
     val palette = designPaletteFor(
         settings.flow(AppSettings.theme).value,
         androidx.compose.foundation.isSystemInDarkTheme(),
-        settings.flow(AppSettings.themeAccent).value,
     )
     MusicoTheme(palette) {
         ElevatedBarDialog(

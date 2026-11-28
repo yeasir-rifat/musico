@@ -8,7 +8,7 @@ import androidx.compose.ui.graphics.vector.PathBuilder
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.dp
 
-private val BrandRed = Color(0xFFFF0000)
+internal val BrandRed = Color(0xFFFF0000)
 private val BrandWhite = Color.White
 
 /** Sections whose icon carries its own colors: it is drawn untinted (`Color.Unspecified`). */

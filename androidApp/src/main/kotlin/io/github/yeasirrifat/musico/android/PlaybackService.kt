@@ -778,8 +778,8 @@ class PlaybackService : MediaLibraryService() {
         // directions still read correctly.
         val rtl = resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
-            // Legacy state-dependent glyph (playing shows the play arrow), not the launcher icon.
-            .setSmallIcon(if (playing) Media3R.drawable.media3_icon_play else Media3R.drawable.media3_icon_pause)
+            // The Musico logo, so the status bar shows the app icon while music plays in the background.
+            .setSmallIcon(R.drawable.ic_stat_musico)
             .setContentTitle(item?.displayTitle ?: getString(R.string.app_name))
             .setContentText(contentText)
             .setSubText(subText)

@@ -25,13 +25,16 @@ import androidx.compose.ui.semantics.Role
  * a pop when a toggle turns on, and a quick crossfade for glyph swaps (play ⇄ pause).
  */
 
-private val PressSpring = MusicoMotion.PressSpring
-
 /** Scales the element down while [source] is pressed and springs it back on release. */
 @Composable
 fun Modifier.pressScale(source: MutableInteractionSource, pressedScale: Float = 0.94f): Modifier {
     val pressed by source.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) pressedScale else 1f, PressSpring, label = "pressScale")
+    // Reduced motion keeps the ripple and drops the shrink.
+    val scale by animateFloatAsState(
+        if (pressed && !MusicoMotion.reduced) pressedScale else 1f,
+        MusicoMotion.PressSpring,
+        label = "pressScale",
+    )
     return graphicsLayer {
         scaleX = scale
         scaleY = scale
@@ -75,7 +78,7 @@ fun Modifier.popOnChecked(on: Boolean): Modifier {
             first[0] = false
             return@LaunchedEffect
         }
-        if (on) {
+        if (on && !MusicoMotion.reduced) {
             scale.snapTo(0.7f)
             scale.animateTo(1f, MusicoMotion.PopSpring)
         }

@@ -59,7 +59,6 @@ class InMemorySettingsStoreTest {
             val store = InMemorySettingsStore()
             assertEquals("", store.flow(AppSettings.uiLanguage).value)
             assertEquals("dark", store.flow(AppSettings.theme).value)
-            assertEquals("", store.flow(AppSettings.themeAccent).value)
 
             store.put(AppSettings.uiLanguage, "vi")
             assertEquals("vi", store.flow(AppSettings.uiLanguage).value)

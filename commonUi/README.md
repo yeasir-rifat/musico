@@ -8,6 +8,13 @@ The shared Compose Multiplatform app UI (jvm + android; iOS later).
   (live suggestions, paged results) over `:dynamic-engine`'s `yt` task methods; LibraryScreen over `:media-store`
   flows; the persistent mini-player + full Now Playing (transport, sleep timer, capability selectors, queue).
 
+- **Settings** — `SettingsScreen` builds a list of `SettingsEntry` rows (page, card group, title, search keywords) and
+  draws it three ways: the main page (icon rows with value + chevron: Theme, Language, Content region, Speed,
+  Equalizer, PiP, Caption style, Audio focus, SponsorBlock, Advanced settings, Clear cache), the Advanced page
+  (Stable volume, Player cache, Downloads, Devices, Privacy, About, Debug) and the search results (the live rows of every
+  match). The screen swaps the shell bar through `ReplaceAppBar` (round back + search buttons; search is `SearchInputBar`),
+  and sub-pages step back through `NestedBackHandler`. Row building blocks are in `SettingsItem.kt`.
+
 - **Fonts** — English is Lato (Thin/Light/Regular/Bold/Black), Bengali is Hind Siliguri (Light–Bold), both OFL, in
   `composeResources/font/` (run `tools/fetch-fonts.sh` to download them). `Fonts.kt` builds the families, `MusicoTheme`
   puts Lato on every Material text style, and `ui.Text` (a drop-in for Material's `Text` — import it, not

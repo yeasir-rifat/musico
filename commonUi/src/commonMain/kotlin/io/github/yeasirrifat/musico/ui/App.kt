@@ -1,5 +1,6 @@
 package io.github.yeasirrifat.musico.ui
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -28,7 +29,12 @@ import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Chat
+import androidx.compose.material.icons.automirrored.filled.TrendingUp as FilledTrendingUp
 import androidx.compose.material.icons.automirrored.outlined.TrendingUp
+import androidx.compose.material.icons.filled.Home as FilledHome
+import androidx.compose.material.icons.filled.MusicNote as FilledMusicNote
+import androidx.compose.material.icons.filled.Person as FilledPerson
+import androidx.compose.material.icons.filled.Star as FilledStar
 import androidx.compose.material.icons.filled.PlayCircleOutline
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.StarBorder
@@ -234,8 +240,7 @@ fun App(
 ) {
     val tag by graph.uiLanguage.collectAsStateWithLifecycle()
     val themePref by remember(graph) { graph.settings.flow(AppSettings.theme) }.collectAsStateWithLifecycle()
-    val accentPref by remember(graph) { graph.settings.flow(AppSettings.themeAccent) }.collectAsStateWithLifecycle()
-    val palette = designPaletteFor(themePref, androidx.compose.foundation.isSystemInDarkTheme(), accentPref)
+    val palette = designPaletteFor(themePref, androidx.compose.foundation.isSystemInDarkTheme())
     var section by sectionState
     LaunchedEffect(graph.settings) {
         snapshotFlow { sectionState.value }
@@ -393,6 +398,7 @@ private fun AppRoot(
         var discoverDrag by remember { mutableFloatStateOf(0f) }
         val nowPlayingOpen by graph.pip.nowPlayingOpen.collectAsStateWithLifecycle()
         var nowPlayingPeeking by remember { mutableStateOf(false) }
+        val sheetRise = remember { SheetRise() }
         val snackbarHostState = remember { SnackbarHostState() }
         // Snackbars sit above the mini player, which is drawn deep in the shell.
         var miniHeightPx by remember { mutableIntStateOf(0) }
@@ -1102,19 +1108,15 @@ private fun AppRoot(
                                                 },
                                             ) {
                                                 DesignAppBar(
-                                                    title = stringResource(
-                                                        if (section == AppSection.Discover) discoverTab.label else section.label,
-                                                    ),
+                                                    // YouTube / YouTube Music show their brand icon + name; the active
+                                                    // inner tab (Home, Music, ...) is already marked by the tab row.
+                                                    title = stringResource(section.label),
+                                                    titleIcon = if (section.hasBrandIcon) section.icon else null,
                                                     onMenu = if (railWindow) null else { { scope.launch { drawer.open() } } },
                                                     onSearch = sectionSearch,
                                                     // Inline tabs sit right after the title, so the slot
                                                     // reserves the widest tab label — the tabs must not
                                                     // shift when switching tabs re-titles the bar.
-                                                    titleReserveWidthOf = if (section == AppSection.Discover && wide) {
-                                                        discoverTabs.map { stringResource(it.label) }
-                                                    } else {
-                                                        emptyList()
-                                                    },
                                                     inlineContent = if (section == AppSection.Discover && wide) {
                                                         { DiscoverTabRow(discoverTab, inline = true, dragProgress = discoverDrag, tabs = discoverTabs) { discoverTab = it } }
                                                     } else {
@@ -1131,7 +1133,28 @@ private fun AppRoot(
                                 },
                             ) { padding ->
                                 val screens = @Composable {
-                                    when (val top = layers.lastOrNull()) {
+                                    val currentSection = section
+                                    val destination: Any = layers.lastOrNull() ?: currentSection
+                                    // Pages push and pop; top-level sections cross over. The depth tells which.
+                                    val depth = layers.size
+                                    val lastDepth = remember { intArrayOf(depth) }
+                                    val pushing = depth > lastDepth[0]
+                                    val popping = depth < lastDepth[0]
+                                    SideEffect { lastDepth[0] = depth }
+                                    AnimatedContent(
+                                        destination,
+                                        Modifier.fillMaxSize(),
+                                        transitionSpec = {
+                                            when {
+                                                pushing -> MusicoMotion.pagePush()
+                                                popping -> MusicoMotion.pagePop()
+                                                else -> MusicoMotion.sectionSwap()
+                                            }
+                                        },
+                                        label = "pages",
+                                    ) { shown ->
+                                    val section = (shown as? AppSection) ?: currentSection
+                                    when (val top = shown as? AppLayer) {
                                         is AppLayer.Search -> key(top) {
                                             SearchScreen(
                                                 graph,
@@ -1271,6 +1294,7 @@ private fun AppRoot(
                                             }
                                         }
                                     }
+                                    }
                                 }
                                 val mini: @Composable (Modifier) -> Unit = { mod ->
                                     DisposableEffect(Unit) { onDispose { miniHeightPx = 0 } }
@@ -1279,6 +1303,7 @@ private fun AppRoot(
                                         surface = if (needsSurface && !nowPlayingOpen) graph.playerSurface else null,
                                         onExpand = { graph.pip.nowPlayingOpen.value = true },
                                         modifier = mod.onSizeChanged { miniHeightPx = it.height },
+                                        rise = sheetRise,
                                     )
                                 }
                                 if (desktopLayoutHole) {
@@ -1295,7 +1320,7 @@ private fun AppRoot(
                                     // A screen reader takes a row painted over by the bar as visible, focusing it without
                                     // scrolling and skipping its ⋮; with one on, the content ends above the bar instead.
                                     val contentEndsAboveMini = rememberTouchExplorationEnabled()
-                                    Box(Modifier.fillMaxSize()) {
+                                    Box(Modifier.fillMaxSize().onSizeChanged { sheetRise.heightPx = it.height.toFloat() }) {
                                         Column(
                                             Modifier.fillMaxSize().padding(padding)
                                                 .padding(bottom = if (contentEndsAboveMini) miniInset else 0.dp),
@@ -1349,6 +1374,7 @@ private fun AppRoot(
                             nowPlayingPeeking = false
                         },
                         onPeek = { nowPlayingPeeking = it > 0.5f },
+                        rise = sheetRise,
                         onLogin = {
                             graph.pip.nowPlayingOpen.value = false
                             nowPlayingPeeking = false
@@ -1403,12 +1429,18 @@ private fun SwipeableSnackbar(data: SnackbarData) {
  *  Recommended and Top tracks are built from local play; Account is the signed-in library. [id] is
  *  persisted (the tab a restart resumes): stable, never reused, independent of entry order. */
 /** [key] is what a restart resumes by: fixed, shared with the Rust app, never renamed. */
-enum class DiscoverTab(val key: String, val label: StringResource, val icon: ImageVector, val hasFeed: Boolean) {
-    Home("home", Res.string.tab_home, Icons.Outlined.Home, hasFeed = true),
-    Music("music", Res.string.tab_music, Icons.Outlined.MusicNote, hasFeed = true),
-    Recommended("recommended", Res.string.tab_recommended, Icons.Default.StarBorder, hasFeed = true),
-    TopTracks("top_tracks", Res.string.tab_top_tracks, Icons.AutoMirrored.Outlined.TrendingUp, hasFeed = true),
-    Account("account", Res.string.tab_account_library, Icons.Outlined.Person, hasFeed = false),
+enum class DiscoverTab(
+    val key: String,
+    val label: StringResource,
+    val icon: ImageVector,
+    val selectedIcon: ImageVector,
+    val hasFeed: Boolean,
+) {
+    Home("home", Res.string.tab_home, Icons.Outlined.Home, Icons.Filled.FilledHome, hasFeed = true),
+    Music("music", Res.string.tab_music, Icons.Outlined.MusicNote, Icons.Filled.FilledMusicNote, hasFeed = true),
+    Recommended("recommended", Res.string.tab_recommended, Icons.Default.StarBorder, Icons.Filled.FilledStar, hasFeed = true),
+    TopTracks("top_tracks", Res.string.tab_top_tracks, Icons.AutoMirrored.Outlined.TrendingUp, Icons.AutoMirrored.Filled.FilledTrendingUp, hasFeed = true),
+    Account("account", Res.string.tab_account_library, Icons.Outlined.Person, Icons.Filled.FilledPerson, hasFeed = false),
 }
 
 /** A guest has no account and keeps no YouTube play history: no Account, no Top tracks. */
@@ -1469,12 +1501,18 @@ internal fun DiscoverTabRow(
                             .padding(vertical = 8.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(
-                            t.icon,
-                            null,
-                            Modifier.size(24.dp),
-                            tint = if (active) DesignColors.Accent else DesignColors.InkFaint,
-                        )
+                        // The icon crossfades between outline and filled and pops a little as it is chosen.
+                        Box(Modifier.popOnChecked(active)) {
+                            GlyphSwap(active) { on ->
+                                Icon(
+                                    // The selected tab is drawn filled, in the accent (red).
+                                    if (on) t.selectedIcon else t.icon,
+                                    null,
+                                    Modifier.size(24.dp),
+                                    tint = if (on) DesignColors.Accent else DesignColors.InkFaint,
+                                )
+                            }
+                        }
                     }
                 }
             }

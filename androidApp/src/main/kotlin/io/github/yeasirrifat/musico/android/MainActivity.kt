@@ -562,6 +562,8 @@ class MainActivity : FragmentActivity() {
         enableEdgeToEdge(statusBarStyle = light, navigationBarStyle = light)
         // Compose paints its own surface; a window background under it is 1× overdraw on every pixel.
         window.setBackgroundDrawable(null)
+        // Use the panel's highest refresh rate (90/120 Hz) instead of the system's 60 Hz default.
+        HighRefreshRate.apply(this)
         // Diagnosis-only instrumentation: the watchdog probes the main looper/choreographer/frame
         // clock every 3s and the composition probe forces a frame request every 500ms — never in a
         // release build. BuildConfig.DEBUG is a compile-time constant, so R8 strips these branches
@@ -681,6 +683,7 @@ class MainActivity : FragmentActivity() {
 
     override fun onResume() {
         super.onResume()
+        HighRefreshRate.apply(this)
         // Covers 13+ permission AND the pre-13 app-level notification toggle.
         notificationsEnabled.value = NotificationManagerCompat.from(this).areNotificationsEnabled()
         // The Support Development app may have been installed or removed while we were away.
@@ -1036,8 +1039,7 @@ private fun AppThemed(content: @androidx.compose.runtime.Composable () -> Unit) 
     val context = androidx.compose.ui.platform.LocalContext.current
     val settings = remember { PrefsSettingsStore.open(context) }
     val theme by settings.flow(AppSettings.theme).collectAsStateWithLifecycle()
-    val accent by settings.flow(AppSettings.themeAccent).collectAsStateWithLifecycle()
-    MusicoTheme(designPaletteFor(theme, androidx.compose.foundation.isSystemInDarkTheme(), accent), content)
+    MusicoTheme(designPaletteFor(theme, androidx.compose.foundation.isSystemInDarkTheme()), content)
 }
 
 @androidx.compose.runtime.Composable

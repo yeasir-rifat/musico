@@ -65,6 +65,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -158,6 +159,8 @@ fun SectionHeader(
     collapsed: Boolean? = null,
     onToggle: (() -> Unit)? = null,
     onCta: (() -> Unit)? = null,
+    /** The music surface's shelf header: a larger title and a bordered "More" pill, no accent tick. */
+    music: Boolean = false,
 ) {
     Row(
         // Sections separate as hairline + air: the feed draws a divider above every section but
@@ -165,8 +168,8 @@ fun SectionHeader(
         modifier.fillMaxWidth().padding(
             start = DesignSpacing.MarginCompact,
             end = DesignSpacing.MarginCompact,
-            top = DesignSpacing.Space16,
-            bottom = DesignSpacing.Space8,
+            top = if (music) 28.dp else DesignSpacing.Space16,
+            bottom = if (music) 12.dp else DesignSpacing.Space8,
         ),
         horizontalArrangement = Arrangement.spacedBy(DesignSpacing.Space8),
         verticalAlignment = Alignment.CenterVertically,
@@ -174,11 +177,13 @@ fun SectionHeader(
         // The scanning anchor: a small accent tick before the title — the same accent the tab
         // underline uses — so a section boundary registers in peripheral vision while scrolling,
         // where a bold-only title blends into the item titles around it.
-        Box(
-            Modifier
-                .size(width = 4.dp, height = 16.dp)
-                .background(DesignColors.Accent, RoundedCornerShape(4.dp)),
-        )
+        if (!music) {
+            Box(
+                Modifier
+                    .size(width = 4.dp, height = 16.dp)
+                    .background(DesignColors.Accent, RoundedCornerShape(4.dp)),
+            )
+        }
         if (header != null && header.iconThumbs.isNotEmpty()) {
             Box(
                 Modifier.size(26.dp).clip(CircleShape),
@@ -193,7 +198,11 @@ fun SectionHeader(
             sectionTitle(header),
             // A step above the 13.5sp item titles — with the tick, what makes headers land at a
             // glance rather than reading as another row of metadata.
-            style = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = DesignColors.Ink),
+            style = if (music) {
+                TextStyle(fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold, color = DesignColors.Ink)
+            } else {
+                TextStyle(fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = DesignColors.Ink)
+            },
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = true).semantics { heading() },
@@ -221,6 +230,7 @@ fun SectionHeader(
                     Row(
                         if (cta != null) {
                             Modifier
+                                .then(if (music) Modifier.border(1.dp, DesignColors.OutlineSoft, RoundedCornerShape(999.dp)) else Modifier)
                                 .clip(RoundedCornerShape(999.dp))
                                 .bounceClickable(pressedScale = 0.98f, role = Role.Button, onClick = cta)
                                 .padding(horizontal = SectionCtaPaddingH, vertical = SectionCtaPaddingV)
@@ -235,8 +245,17 @@ fun SectionHeader(
                         // A tappable CTA always says what it does — the engine's label when it sent
                         // one, the app's localized text otherwise (shelf endpoints carry no text).
                         val text = if (header.ctaText != null || cta != null) label else null
-                        text?.let { Text(it, style = TextStyle(fontSize = 14.sp, color = DesignColors.InkSoft)) }
-                        if (!playAll) {
+                        text?.let {
+                            Text(
+                                it,
+                                style = if (music) {
+                                    TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium, color = DesignColors.Ink)
+                                } else {
+                                    TextStyle(fontSize = 14.sp, color = DesignColors.InkSoft)
+                                },
+                            )
+                        }
+                        if (!playAll && !music) {
                             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(18.dp), tint = DesignColors.InkSoft)
                         }
                     }
@@ -346,7 +365,7 @@ fun FeedGridCard(
                     ThumbPlaceholder(Icons.Outlined.Image, 22.dp)
                 }
                 WatchedBar(item, Modifier.align(Alignment.BottomCenter))
-                Badges(item, Modifier.align(Alignment.BottomEnd).padding(4.dp), textSize = 11, iconSize = 14.dp)
+                Badges(item, Modifier.align(Alignment.BottomEnd).padding(4.dp), textSize = 12, iconSize = 14.dp)
                 if (isAvailableOffline(item)) AvailableOfflineMark(Modifier.align(Alignment.TopStart))
             }
         }
@@ -456,6 +475,83 @@ internal fun TagFlow(items: List<YtFeedItem>, onOpen: ((YtFeedItem) -> Unit)?, i
 }
 
 /** A [YtSection.LAYOUT_CAROUSEL] row: avatar-over-name cells scrolling horizontally at every width. */
+/** Cover size of a music shelf card; the card adds [ShelfCardInset] around it for the press halo. */
+private val ShelfCoverSize = 148.dp
+private val ShelfCardInset = 6.dp
+
+/**
+ * A music shelf: one horizontal row of square covers (round for artists) with the title and
+ * subtitle underneath, like YouTube Music's Home. Dragging scrolls it inside the vertical feed.
+ */
+@Composable
+internal fun MusicShelf(
+    items: List<YtFeedItem>,
+    actionsFor: @Composable (YtFeedItem) -> ItemActions,
+    clickFor: (YtFeedItem) -> (() -> Unit)?,
+    itemModifier: (Int) -> Modifier = { Modifier },
+) {
+    val rowState = rememberLazyListState()
+    LazyRow(
+        Modifier.horizontalMouseDragScroll(rowState),
+        state = rowState,
+        contentPadding = PaddingValues(horizontal = DesignSpacing.MarginCompact - ShelfCardInset),
+        horizontalArrangement = Arrangement.spacedBy(DesignSpacing.Space2),
+    ) {
+        items(items.size) { i ->
+            val item = items[i]
+            MusicShelfCard(item, actionsFor(item), clickFor(item), itemModifier(i))
+        }
+    }
+}
+
+@Composable
+private fun MusicShelfCard(item: YtFeedItem, actions: ItemActions, onClick: (() -> Unit)?, modifier: Modifier) {
+    val round = item.kind == YtFeedItem.KIND_CHANNEL
+    val shape = if (round) CircleShape else RoundedCornerShape(8.dp)
+    Column(
+        modifier
+            .width(ShelfCoverSize + ShelfCardInset * 2)
+            .clip(RoundedCornerShape(12.dp))
+            .then(if (onClick != null) Modifier.bounceClickable(pressedScale = 0.97f, onClick = onClick) else Modifier)
+            .a11yRowLabel(feedItemLabel(item))
+            .padding(ShelfCardInset),
+        horizontalAlignment = if (round) Alignment.CenterHorizontally else Alignment.Start,
+    ) {
+        Box(Modifier.size(ShelfCoverSize).clip(shape).clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
+            ThumbImage(item.thumbs, shape) {
+                ThumbPlaceholder(if (round) Icons.Outlined.Person else Icons.Outlined.MusicNote, 28.dp)
+            }
+            if (!round) Badges(item, Modifier.align(Alignment.BottomEnd).padding(6.dp), textSize = 12, iconSize = 14.dp)
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.Top) {
+            Column(Modifier.weight(1f).clearAndSetSemantics {}) {
+                Text(
+                    item.title,
+                    style = GridTitleStyle,
+                    textAlign = if (round) TextAlign.Center else TextAlign.Start,
+                    maxLines = if (round) 1 else 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                val sub = listOfNotNull(item.subtitleLine1, item.subtitleLine2).joinToString(" · ")
+                if (sub.isNotEmpty()) {
+                    Text(
+                        sub,
+                        style = GridSubStyle,
+                        textAlign = if (round) TextAlign.Center else TextAlign.Start,
+                        maxLines = if (round) 1 else 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+                    )
+                }
+            }
+            if (actions.entries.isNotEmpty() && !round) {
+                MoreMenu(actions, Modifier.overhangEnd(ShelfCardInset), inFocusableItem = onClick != null, hitSize = GRID_MENU_HIT)
+            }
+        }
+    }
+}
+
 @Composable
 internal fun ChannelCarousel(items: List<YtFeedItem>, onOpen: ((YtFeedItem) -> Unit)?, itemModifier: (Int) -> Modifier = { Modifier }) {
     val rowState = rememberLazyListState()
@@ -651,7 +747,7 @@ private fun RectThumb(
             ThumbPlaceholder(Icons.Outlined.Image, if (height < 80.dp) 21.dp else 30.dp)
         }
         WatchedBar(item, Modifier.align(Alignment.BottomCenter))
-        Badges(item, Modifier.align(Alignment.BottomEnd).padding(4.dp), textSize = 11, iconSize = 14.dp)
+        Badges(item, Modifier.align(Alignment.BottomEnd).padding(4.dp), textSize = 12, iconSize = 14.dp)
         if (isAvailableOffline(item)) AvailableOfflineMark(Modifier.align(Alignment.TopStart))
     }
 }
@@ -688,7 +784,7 @@ internal fun LiveBadge(textSize: Int, modifier: Modifier = Modifier) {
  *  endless YouTube radio) swaps the playlist glyph for the infinity mark. */
 @Composable
 internal fun Badges(item: YtFeedItem, modifier: Modifier, textSize: Int, iconSize: androidx.compose.ui.unit.Dp) {
-    val badgeText = TextStyle(fontSize = textSize.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+    val badgeText = TextStyle(fontSize = textSize.sp, fontWeight = FontWeight.Medium, color = Color.White)
     when {
         item.live -> LiveBadge(textSize, modifier)
         // Any playlist-kind item gets the corner glyph — a count when the source gave one (WEB),

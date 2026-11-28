@@ -77,9 +77,6 @@ object AppSettings {
     // The CONTENT locale (YouTube hl/gl) is deliberately absent: it lives in the engine
     // (yt/locale/apply + the engine's own ladder), not in app settings.
 
-    /** The accent color as `RRGGBB`; empty = the default orange. */
-    val themeAccent = StringSetting("theme.accent", "")
-
     /**
      * Whether the media SESSION metadata carries artwork — what the lock screen / system media
      * controls show (the app's own notification always carries the art). The v4 form of legacy's

@@ -1,5 +1,6 @@
 package io.github.yeasirrifat.musico.ui
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -39,7 +40,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -99,6 +102,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -364,6 +368,8 @@ fun FeedList(
     topContent: (@Composable () -> Unit)? = null,
     listState: LazyListState? = null,
     onDeeplink: ((link: String, title: String?) -> Unit)? = null,
+    /** The music surface: album/playlist/artist sections become horizontal shelves under larger headers. */
+    musicShelves: Boolean = false,
 ) {
     val state by pager.state.collectAsStateWithLifecycle()
     // Pull-to-refresh / F5 reloads the surface from the top: drop any chip filter and take the
@@ -387,11 +393,16 @@ fun FeedList(
         }
     }
     val refreshing = (state as? Pager.State.Ready)?.let { it.refreshing && it.reloadingChipToken == null } == true
+    val entrance = remember(pager) { FeedEntrance() }
     PullToRefreshFeed(refreshing = refreshing, onRefresh = reload) {
         when (val s = state) {
-            is Pager.State.Loading -> Column(modifier) {
-                topContent?.invoke()
-                CenteredBox { CircularProgressIndicator() }
+            is Pager.State.Loading -> {
+                // Arm the cards' entrance for the content this load brings.
+                SideEffect { entrance.armed = true }
+                Column(modifier) {
+                    topContent?.invoke()
+                    FeedSkeleton(Modifier.weight(1f))
+                }
             }
             is Pager.State.Failed -> Column(modifier) {
                 topContent?.invoke()
@@ -420,7 +431,14 @@ fun FeedList(
                         }
                     }
                 } else {
-                    FeedSections(s, pager, coordinator, modifier, onOpen, onPlayItem, topContent, listState, onDeeplink)
+                    // The first cards of a fresh load rise in; a minute later nothing replays.
+                    LaunchedEffect(entrance) {
+                        delay(1500)
+                        entrance.armed = false
+                    }
+                    CompositionLocalProvider(LocalFeedEntrance provides entrance) {
+                        FeedSections(s, pager, coordinator, modifier, onOpen, onPlayItem, topContent, listState, onDeeplink, musicShelves)
+                    }
                 }
             }
         }
@@ -579,6 +597,7 @@ private fun FeedSections(
     topContent: (@Composable () -> Unit)? = null,
     hoistedListState: LazyListState? = null,
     onDeeplink: ((link: String, title: String?) -> Unit)? = null,
+    musicShelves: Boolean = false,
 ) {
     // Collapsible sections start collapsed; the map survives recomposition, keyed by section slot.
     val expanded = remember { mutableStateMapOf<Int, Boolean>() }
@@ -608,7 +627,7 @@ private fun FeedSections(
             }
             var firstIndex = 0
             state.sections.forEachIndexed { index, section ->
-                if (index > 0) {
+                if (index > 0 && !musicShelves) {
                     // The section separator: a hairline centered in the inter-section air (the
                     // header's own top inset supplies the space below it).
                     item {
@@ -638,6 +657,7 @@ private fun FeedSections(
                     onOpen = onOpen,
                     onPlayItem = onPlayItem,
                     onDeeplink = onDeeplink,
+                    music = musicShelves,
                 )
                 firstIndex += section.items.size
             }
@@ -687,6 +707,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.feedSection(
     onOpen: ((YtFeedItem) -> Unit)? = null,
     onPlayItem: ((YtFeedItem) -> Unit)? = null,
     onDeeplink: ((link: String, title: String?) -> Unit)? = null,
+    music: Boolean = false,
 ) {
     if (section.header != null || section.collapsible) {
         item {
@@ -694,6 +715,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.feedSection(
             SectionHeader(
                 section.header,
                 collapsed = if (section.collapsible) !expanded else null,
+                music = music,
                 onToggle = if (section.collapsible) onToggle else null,
                 onCta = when {
                     section.header?.ctaAction == YtSectionHeader.CTA_PLAY_ALL -> {
@@ -720,6 +742,16 @@ private fun androidx.compose.foundation.lazy.LazyListScope.feedSection(
         }
         return
     }
+    if (music && isMusicShelf(section)) {
+        item {
+            MusicShelf(
+                section.items,
+                actionsFor = { itemActions(it, coordinator) },
+                clickFor = { itemClick(it, section, coordinator, onOpen, onPlayItem) },
+            ) { i -> moreFocus.item(firstIndex + i).then(sectionFocus.item(i)) }
+        }
+        return
+    }
     if (section.layout == YtSection.LAYOUT_CAROUSEL) {
         item { ChannelCarousel(section.items, onOpen) { i -> moreFocus.item(firstIndex + i) } }
         return
@@ -730,8 +762,9 @@ private fun androidx.compose.foundation.lazy.LazyListScope.feedSection(
     val ladder = section.collapsedRows.ifEmpty { COLLAPSED_ROWS_BY_COLUMNS }
     val collapsedCount = columns * ladder[(columns - 1).coerceAtMost(ladder.lastIndex)].coerceAtLeast(1)
     val shown = if (expanded) section.items else section.items.take(collapsedCount)
+    val keys = uniqueKeys("feed$sectionIndex", shown) { "${it.kind}:${it.id}" }
     if (columns == 1) {
-        items(shown.size) { i ->
+        items(shown.size, key = { keys[it] }) { i ->
             val item = shown[i]
             if (wide && item.kind != YtFeedItem.KIND_CHANNEL) {
                 // Phone-width band: YouTube's feed card — a full-width 16:9 thumbnail over the title
@@ -740,7 +773,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.feedSection(
                     item,
                     actions = itemActions(item, coordinator),
                     onClick = itemClick(item, section, coordinator, onOpen, onPlayItem),
-                    modifier = Modifier
+                    modifier = glide(fadeIn = false)
+                        .feedEntrance(firstIndex + i)
                         .padding(start = metrics.margin - GRID_CARD_INSET, end = metrics.margin - GRID_CARD_INSET, bottom = DesignSpacing.Space8)
                         .then(moreFocus.item(firstIndex + i)).then(sectionFocus.item(i)),
                     inset = GRID_CARD_INSET,
@@ -751,20 +785,21 @@ private fun androidx.compose.foundation.lazy.LazyListScope.feedSection(
                 item,
                 actions = itemActions(item, coordinator),
                 onClick = itemClick(item, section, coordinator, onOpen, onPlayItem),
-                modifier = moreFocus.item(firstIndex + i).then(sectionFocus.item(i)),
+                modifier = glide(fadeIn = false).feedEntrance(firstIndex + i).then(moreFocus.item(firstIndex + i)).then(sectionFocus.item(i)),
                 wide = wide,
                 compactTitle = compactTitle,
             )
         }
     } else {
         val rows = shown.chunked(columns)
-        items(rows.size) { r ->
+        items(rows.size, key = { keys[it * columns] }) { r ->
             Row(
                 // Margin/gutter minus the inset each card re-adds around itself as the hover's
                 // breathing room — visual metrics stay margin/gutter exactly. Rows sit a full
                 // Space16 apart vertically regardless of the width class's (narrower) gutter —
                 // the card meta under each thumb needs more separation than thumbs side by side.
-                Modifier
+                glide(fadeIn = false)
+                    .feedEntrance(r * columns)
                     .fillMaxWidth()
                     .padding(
                         start = metrics.margin - metrics.inset,
@@ -792,6 +827,14 @@ private fun androidx.compose.foundation.lazy.LazyListScope.feedSection(
             SectionToggle(section, collapsedCount, expanded, sectionFocus, onToggle)
         }
     }
+}
+
+/** A section of albums, playlists, mixes or artists (mostly non-song items) reads as a shelf on the
+ *  music surface; songs, charts and collapsible lists keep their rows. */
+private fun isMusicShelf(section: YtSection): Boolean {
+    if (section.collapsible || section.playMode != null || section.layout == YtSection.LAYOUT_TAGS) return false
+    val covers = section.items.count { it.kind != YtFeedItem.KIND_VIDEO }
+    return section.items.size >= 3 && covers * 2 > section.items.size
 }
 
 /** Keyed, so a focused toggle keeps its node (and focus) when the rows above it come and go. */
@@ -1020,13 +1063,16 @@ private fun YtChip.isReloading(state: Pager.State.Ready): Boolean =
 @Composable
 fun FeedChip(title: String, selected: Boolean, choice: Boolean = true, loading: Boolean = false, onClick: (() -> Unit)?) {
     // YouTube's filter chips: a filled grey chip, inverted (white on dark / black on light) when selected.
-    val contentColor = if (selected) DesignColors.OnInk else DesignColors.Ink
+    // The colors glide between selected and not, so a tap reads as a state change rather than a cut.
+    val chipMotion = MusicoMotion.move<Color>(MusicoMotion.Quick)
+    val contentColor by animateColorAsState(if (selected) DesignColors.OnInk else DesignColors.Ink, chipMotion, label = "chipContent")
+    val chipColor by animateColorAsState(if (selected) DesignColors.InkStrong else DesignColors.FieldPill, chipMotion, label = "chipFill")
     val shape = RoundedCornerShape(8.dp)
     ChipTapArea(onClick, selected = selected.takeIf { choice }) { indication ->
         Row(
             Modifier
                 .clip(shape)
-                .background(if (selected) DesignColors.InkStrong else DesignColors.FieldPill)
+                .background(chipColor)
                 .then(indication)
                 .chipPadding(),
             verticalAlignment = Alignment.CenterVertically,

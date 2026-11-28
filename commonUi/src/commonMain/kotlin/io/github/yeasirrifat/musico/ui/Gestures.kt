@@ -24,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -36,6 +37,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -168,6 +170,70 @@ internal fun Modifier.swipeUpToExpand(
                     fired = true
                     expand()
                 }
+            }
+        }
+    }
+}
+
+/**
+ * The player sheet being pulled up from the mini player. [fraction] is how far it has risen
+ * (0 = docked, 1 = fully open), [dragging] is true while the finger is down, and [verdict] is the
+ * release: true opens the sheet, false drops it back. The full player reads all three.
+ */
+@Stable
+class SheetRise {
+    var heightPx by mutableFloatStateOf(0f)
+    var fraction by mutableFloatStateOf(0f)
+    var dragging by mutableStateOf(false)
+    var verdict by mutableStateOf<Boolean?>(null)
+
+    fun reset() {
+        fraction = 0f
+        dragging = false
+        verdict = null
+    }
+}
+
+/**
+ * Drag the mini player up and the full player follows the finger one to one; let go past a quarter
+ * of the screen (or with a flick) and it opens, otherwise it drops back. Like [swipeUpToExpand] it
+ * starts only on a mostly vertical upward drag, so taps and the sideways skip are untouched.
+ */
+@Composable
+internal fun Modifier.dragUpToExpand(rise: SheetRise, onStart: () -> Unit, enabled: Boolean = true): Modifier {
+    if (!enabled) return this
+    val start by rememberUpdatedState(onStart)
+    return pointerInput(rise) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            val tracker = VelocityTracker()
+            tracker.addPosition(down.uptimeMillis, down.position)
+            var dx = 0f
+            var dy = 0f
+            var driving = false
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                tracker.addPosition(change.uptimeMillis, change.position)
+                if (!change.pressed) break
+                val delta = change.positionChange()
+                dx += delta.x
+                dy += delta.y
+                if (!driving && rise.verdict == null && dy < -viewConfiguration.touchSlop && abs(dy) > abs(dx) * 1.5f) {
+                    driving = true
+                    rise.fraction = 0f
+                    rise.dragging = true
+                    start()
+                }
+                if (driving) {
+                    change.consume()
+                    rise.fraction = (-dy / rise.heightPx.coerceAtLeast(1f)).coerceIn(0f, 1f)
+                }
+            }
+            if (driving) {
+                val flick = tracker.calculateVelocity().y < -900f
+                rise.dragging = false
+                rise.verdict = rise.fraction > 0.22f || flick
             }
         }
     }

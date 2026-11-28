@@ -1,14 +1,5 @@
 package io.github.yeasirrifat.musico.ui
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -16,13 +7,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.yeasirrifat.musico.dynamicengine.yt.YtLocaleOption
 import io.github.yeasirrifat.musico.settings.AppSettings
 import io.github.yeasirrifat.musico.settings.flow
 import io.github.yeasirrifat.musico.settings.put
@@ -52,49 +38,36 @@ internal fun PlayerCacheRow(graph: AppGraph) {
     var used by remember { mutableStateOf(0L) }
     LaunchedEffect(cache, maxMb, saved) { used = withContext(Dispatchers.IO) { cache.blobs.totalSize() } }
     var open by remember { mutableStateOf(false) }
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clickable { open = true }
-            .padding(horizontal = DesignSpacing.SettingsRowHorizontal, vertical = DesignSpacing.SettingsRowVertical),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                stringResource(Res.string.settings_player_cache),
-                style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = DesignColors.Ink),
+    val title = stringResource(Res.string.settings_player_cache)
+    SettingsItem(
+        title = title,
+        subtitle = if (maxMb > 0) {
+            stringResource(
+                Res.string.settings_player_cache_summary,
+                cacheSizeLabel(maxMb * 1024L * 1024L),
+                cacheSizeLabel(used),
+                cacheSizeLabel(saved),
             )
-            Text(
-                if (maxMb > 0) {
-                    stringResource(
-                        Res.string.settings_player_cache_summary,
-                        cacheSizeLabel(maxMb * 1024L * 1024L),
-                        cacheSizeLabel(used),
-                        cacheSizeLabel(saved),
-                    )
-                } else {
-                    stringResource(Res.string.settings_player_cache_off)
-                },
-                style = TextStyle(fontSize = 12.sp, color = DesignColors.InkSecondary),
-                modifier = Modifier.padding(top = DesignSpacing.Space2),
-            )
-        }
-        // Anchored to the value text — see ThemeRow.
-        Box {
-            Text(maxLabel(maxMb), style = TextStyle(fontSize = 13.sp, color = DesignColors.InkSecondary))
-            AppDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-                PlayerCacheSizesMb.forEach { mb ->
-                    DropdownMenuItem(
-                        text = { Text(maxLabel(mb)) },
-                        onClick = {
-                            open = false
-                            scope.launch { graph.settings.put(AppSettings.playerCacheMaxMb, mb) }
-                        },
-                    )
-                }
-            }
-        }
+        } else {
+            stringResource(Res.string.settings_player_cache_off)
+        },
+        value = maxLabel(maxMb),
+        chevron = true,
+        onClick = { open = true },
+    )
+    if (open) {
+        val entries = PlayerCacheSizesMb.map { mb -> YtLocaleOption(mb.toString(), maxLabel(mb)) }
+        LocalePickerDialog(
+            title = title,
+            entries = entries,
+            current = maxMb.toString(),
+            loading = false,
+            onSelect = { mb ->
+                open = false
+                scope.launch { graph.settings.put(AppSettings.playerCacheMaxMb, mb.toInt()) }
+            },
+            onDismiss = { open = false },
+        )
     }
 }
 
@@ -102,11 +75,14 @@ internal fun PlayerCacheRow(graph: AppGraph) {
 private fun maxLabel(mb: Int): String =
     if (mb > 0) cacheSizeLabel(mb * 1024L * 1024L) else stringResource(Res.string.settings_player_cache_off)
 
-/** Binary units, like the size choices: "2 GB", "1.4 GB", "512 MB". */
+/** Binary units, like the size choices: "2 GB", "1.4 GB", "12.4 MB", "512 MB". */
 @Composable
-private fun cacheSizeLabel(bytes: Long): String {
+internal fun cacheSizeLabel(bytes: Long): String {
     val mb = bytes / (1024.0 * 1024.0)
-    if (mb < 1024) return stringResource(Res.string.download_size_mb, mb.roundToLong().toString())
+    if (mb < 1024) {
+        val text = if (mb < 100) ((mb * 10).roundToLong() / 10.0).toString() else mb.roundToLong().toString()
+        return stringResource(Res.string.download_size_mb, text)
+    }
     val tenths = (mb / 1024 * 10).roundToLong()
     val gb = if (tenths % 10 == 0L) "${tenths / 10}" else "${tenths / 10}.${tenths % 10}"
     return stringResource(Res.string.download_size_gb, gb)

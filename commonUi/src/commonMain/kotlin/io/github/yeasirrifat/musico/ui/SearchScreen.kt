@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -253,14 +252,18 @@ fun SearchScreen(
     }
 
     fun LazyListScope.historyRows(entries: List<String>, label: (String) -> AnnotatedString) {
-        items(entries) { entry ->
-            QueryRow(
-                icon = Icons.Outlined.Schedule,
-                text = label(entry),
-                onClick = { submit(entry) },
-                onInsert = { setField(entry) },
-                onRemove = { saveHistory(history - entry) },
-            )
+        val keys = uniqueKeys("history", entries) { it }
+        items(entries.size, key = { keys[it] }) { index ->
+            val entry = entries[index]
+            Glide {
+                QueryRow(
+                    icon = Icons.Outlined.Schedule,
+                    text = label(entry),
+                    onClick = { submit(entry) },
+                    onInsert = { setField(entry) },
+                    onRemove = { saveHistory(history - entry) },
+                )
+            }
         }
     }
 
@@ -299,13 +302,17 @@ fun SearchScreen(
                     }
                     LazyColumn(Modifier.fillMaxSize().itemList(), contentPadding = PaddingValues(bottom = LocalMiniPlayerInset.current)) {
                         historyRows(historyMatches) { entry -> suggestionText(entry, typed) }
-                        items(newSuggestions) { sug ->
-                            QueryRow(
-                                icon = Icons.Default.Search,
-                                text = suggestionText(sug, s.field.text),
-                                onClick = { submit(sug) },
-                                onInsert = { setField(sug) },
-                            )
+                        val suggestionKeys = uniqueKeys("suggestion", newSuggestions) { it }
+                        items(newSuggestions.size, key = { suggestionKeys[it] }) { index ->
+                            val sug = newSuggestions[index]
+                            Glide {
+                                QueryRow(
+                                    icon = Icons.Default.Search,
+                                    text = suggestionText(sug, s.field.text),
+                                    onClick = { submit(sug) },
+                                    onInsert = { setField(sug) },
+                                )
+                            }
                         }
                     }
                 }

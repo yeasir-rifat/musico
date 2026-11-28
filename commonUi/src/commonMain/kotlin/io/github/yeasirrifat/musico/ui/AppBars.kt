@@ -86,6 +86,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -413,11 +414,17 @@ internal fun DesignAppBar(
     onSearch: (() -> Unit)?,
     titleReserveWidthOf: List<String> = emptyList(),
     inlineContent: (@Composable () -> Unit)? = null,
+    /** A brand icon drawn untinted before the title (YouTube, YouTube Music). */
+    titleIcon: ImageVector? = null,
 ) {
     AppBarRow {
         if (onMenu != null) {
             ActionIcon(Icons.Default.Menu, stringResource(Res.string.cd_menu), onClick = onMenu)
         } else {
+            Spacer(Modifier.width(DesignSpacing.Space8))
+        }
+        if (titleIcon != null) {
+            Icon(titleIcon, null, Modifier.size(24.dp), tint = Color.Unspecified)
             Spacer(Modifier.width(DesignSpacing.Space8))
         }
         AppBarTitle(title, fill = false, reserveWidthOf = titleReserveWidthOf)

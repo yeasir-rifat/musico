@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.outlined.Subtitles
 import androidx.compose.material3.Icon
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -34,6 +35,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -55,7 +57,6 @@ import io.github.yeasirrifat.musico.ui.resources.caption_size_preview
 import io.github.yeasirrifat.musico.ui.resources.caption_text_color
 import io.github.yeasirrifat.musico.ui.resources.settings_caption_size
 import io.github.yeasirrifat.musico.ui.resources.settings_caption_style
-import io.github.yeasirrifat.musico.ui.resources.settings_caption_style_hint
 import io.github.yeasirrifat.musico.ui.resources.sound_ok
 import io.github.yeasirrifat.musico.ui.resources.sound_reset
 import kotlinx.coroutines.launch
@@ -95,33 +96,21 @@ internal fun rememberCaptionLook(graph: AppGraph): CaptionLook {
 internal fun CaptionStyleRow(graph: AppGraph) {
     var open by remember { mutableStateOf(false) }
     val look = rememberCaptionLook(graph)
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clickable { open = true }
-            .padding(horizontal = DesignSpacing.SettingsRowHorizontal, vertical = DesignSpacing.SettingsRowVertical),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
+    SettingsItem(
+        title = stringResource(Res.string.settings_caption_style),
+        icon = rememberVectorPainter(Icons.Outlined.Subtitles),
+        chevron = true,
+        onClick = { open = true },
+        trailing = {
             Text(
-                stringResource(Res.string.settings_caption_style),
-                style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = DesignColors.Ink),
+                "Aa",
+                style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = look.text),
+                modifier = Modifier
+                    .background(look.background, RoundedCornerShape(4.dp))
+                    .padding(horizontal = DesignSpacing.Space8, vertical = DesignSpacing.Space2),
             )
-            Text(
-                stringResource(Res.string.settings_caption_style_hint),
-                style = TextStyle(fontSize = 12.sp, color = DesignColors.InkSecondary),
-                modifier = Modifier.padding(top = DesignSpacing.Space2),
-            )
-        }
-        Text(
-            "Aa",
-            style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = look.text),
-            modifier = Modifier
-                .background(look.background, RoundedCornerShape(4.dp))
-                .padding(horizontal = DesignSpacing.Space8, vertical = DesignSpacing.Space2),
-        )
-    }
+        },
+    )
     if (open) CaptionStyleDialog(graph, look, onDismiss = { open = false })
 }
 

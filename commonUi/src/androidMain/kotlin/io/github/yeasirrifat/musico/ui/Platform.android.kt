@@ -6,7 +6,11 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
+import android.database.ContentObserver
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
 import android.view.accessibility.AccessibilityManager
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
@@ -100,6 +104,26 @@ internal actual fun rememberTouchExplorationEnabled(): Boolean {
         onDispose { manager.removeTouchExplorationStateChangeListener(listener) }
     }
     return enabled
+}
+
+/** "Remove animations" (and Developer options' animator scale off) set the animator duration scale to 0. */
+@Composable
+internal actual fun rememberReducedMotion(): Boolean {
+    val resolver = LocalContext.current.contentResolver
+    var reduced by remember(resolver) {
+        mutableStateOf(Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f)
+    }
+    DisposableEffect(resolver) {
+        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) {
+                reduced = Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+            }
+        }
+        resolver.registerContentObserver(Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE), false, observer)
+        reduced = Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+        onDispose { resolver.unregisterContentObserver(observer) }
+    }
+    return reduced
 }
 
 @Composable

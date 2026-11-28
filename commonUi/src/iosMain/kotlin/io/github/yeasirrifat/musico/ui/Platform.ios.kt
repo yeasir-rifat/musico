@@ -14,6 +14,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import platform.UIKit.UIAccessibilityIsReduceMotionEnabled
 import platform.UIKit.UIApplication
 
 internal actual val platformUsesTouch: Boolean = true
@@ -47,6 +48,10 @@ internal actual fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit) {
 
 @Composable
 internal actual fun rememberTouchExplorationEnabled(): Boolean = false
+
+// Read each time the theme recomposes; a change made while the app runs lands on the next recomposition.
+@Composable
+internal actual fun rememberReducedMotion(): Boolean = UIAccessibilityIsReduceMotionEnabled()
 
 @Composable
 internal actual fun SyncSystemBars(dark: Boolean) {

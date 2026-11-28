@@ -338,15 +338,20 @@ private fun BoxScope.ArtSquare(art: ArtTransition, seed: String?) {
  *  dimmed backdrop behind doesn't tint it, and dark in every theme. */
 @Composable
 private fun BoxScope.ArtShade() {
-    val sweep by rememberInfiniteTransition().animateFloat(
-        initialValue = -1f,
-        targetValue = 2f,
-        animationSpec = infiniteRepeatable(tween(ART_SHIMMER_MS, easing = LinearEasing)),
-    )
+    // Reduced motion: the dark square stays, the light band does not sweep.
+    val sweepState = if (MusicoMotion.reduced) {
+        null
+    } else {
+        rememberInfiniteTransition().animateFloat(
+            initialValue = -1f,
+            targetValue = 2f,
+            animationSpec = infiniteRepeatable(tween(ART_SHIMMER_MS, easing = LinearEasing)),
+        )
+    }
     Box(
         Modifier.matchParentSize().background(Color.Black).background(Color.White.copy(alpha = 0.07f)).drawWithCache {
             val band = size.width * 0.6f
-            val x = sweep * size.width
+            val x = (sweepState?.value ?: -1f) * size.width
             val brush = Brush.linearGradient(
                 colors = listOf(Color.Transparent, Color.White.copy(alpha = 0.10f), Color.Transparent),
                 start = Offset(x - band, 0f),

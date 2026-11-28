@@ -13,17 +13,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
  * The wireframe design language (design/final/…html) as a resolvable palette: the mockups are the
- * light theme (white surfaces, near-black #333 text, gray placeholders, the orange accent); the
+ * light theme (white surfaces, near-black #333 text, gray placeholders, the red accent); the
  * dark palette mirrors each role on near-black surfaces. Composables read the active palette
  * through [DesignColors] — the call sites look exactly like the old constant object.
  *
@@ -75,8 +75,8 @@ data class DesignPalette(
     val AccentText: Color
         get() = if (isDark) lerp(Accent, Color.White, 0.3f) else lerp(Accent, Color.Black, 0.15f)
 
-    /** On-artwork badge fill — fixed across themes (sits on imagery, not the surface). */
-    val BadgeInk = Color(0xFF333333)
+    /** On-artwork badge fill: YouTube's 80% black, fixed across themes (sits on imagery, not the surface). */
+    val BadgeInk = Color(0xCC000000)
     val BadgeScrim = Color(0xB8000000)
     val WatchedTrack = Color(0x66FFFFFF)
     val WatchedFill = Color(0xFFFF0000)
@@ -172,41 +172,13 @@ fun isDarkTheme(theme: String, systemDark: Boolean): Boolean = when (theme) {
     else -> systemDark
 }
 
-/** [AppSettings.themeAccent] value (`RRGGBB`) → its color; blank or malformed is [DefaultAccent]. */
-fun accentColorOf(hex: String): Color {
-    // The theme is fixed to YouTube red: a stored custom accent is ignored.
-    return DefaultAccent
-}
-
-/** The lightest an accent may be: white text on it (Sign in, Send) stays readable. The default sits right at it. */
-const val MaxAccentLuminance = 0.3f
-
-/** [color] darkened (same hue and saturation) until its luminance is at most [MaxAccentLuminance]. */
-fun darkenedAccent(color: Color): Color {
-    if (color.luminance() <= MaxAccentLuminance) return color
-    var low = 0f
-    var high = 1f
-    repeat(16) {
-        val mid = (low + high) / 2f
-        if (Color(color.red * mid, color.green * mid, color.blue * mid).luminance() <= MaxAccentLuminance) low = mid else high = mid
-    }
-    return Color(color.red * low, color.green * low, color.blue * low)
-}
-
-fun accentHexOf(color: Color): String {
-    fun channel(v: Float) = (v * 255f + 0.5f).toInt().coerceIn(0, 255).toString(16).padStart(2, '0')
-    return (channel(color.red) + channel(color.green) + channel(color.blue)).uppercase()
-}
-
-/** The palette for [AppSettings.theme] and [AppSettings.themeAccent]. */
-fun designPaletteFor(theme: String, systemDark: Boolean, accentHex: String = ""): DesignPalette {
-    val base = when {
+/** The palette for [AppSettings.theme]. The accent is fixed (YouTube red). */
+fun designPaletteFor(theme: String, systemDark: Boolean): DesignPalette {
+    return when {
         theme == "amoled" -> AmoledDesignColors
         isDarkTheme(theme, systemDark) -> DarkDesignColors
         else -> LightDesignColors
     }
-    val accent = accentColorOf(accentHex)
-    return if (accent == base.Accent) base else base.copy(Accent = accent)
 }
 
 val LocalDesignColors = staticCompositionLocalOf { LightDesignColors }
@@ -329,8 +301,8 @@ private fun schemeFor(c: DesignPalette) = with(c) {
         onSurface = Ink,
         surfaceVariant = Placeholder,
         onSurfaceVariant = InkSecondary,
-        primaryContainer = lerp(Surface, Accent, if (isDark) 0.3f else 0.15f),
-        onPrimaryContainer = if (isDark) lerp(Accent, Color.White, 0.35f) else lerp(Accent, Color.Black, 0.4f),
+        primaryContainer = if (isDark) Color(0xFF272727) else Color(0xFFF2F2F2),
+        onPrimaryContainer = Ink,
         secondaryContainer = if (isDark) Color(0xFF272727) else Color(0xFFF2F2F2),
         onSecondaryContainer = Ink,
         surfaceContainer = SurfaceDim,
@@ -392,24 +364,26 @@ fun MusicoTheme(palette: DesignPalette, content: @Composable () -> Unit) {
     val scheme = remember(palette) { schemeFor(palette) }
     CompositionLocalProvider(LocalDesignColors provides palette) {
         SyncSystemBars(palette.isDark)
+        val reducedMotion = rememberReducedMotion()
+        SideEffect { MusicoMotion.reduced = reducedMotion }
         val fonts = rememberMusicoFonts()
         val typography = remember(fonts) { MusicoTypography.withFontFamily(fonts.latin) }
         MaterialTheme(colorScheme = scheme, shapes = MusicoShapes, typography = typography) {
             // No root Surface sets it, so an uncolored Text would fall back to black in dark theme.
             CompositionLocalProvider(LocalContentColor provides palette.Ink, LocalMusicoFonts provides fonts) {
-                AccentRipple(palette.Accent, content)
+                AccentRipple(palette.Ink, content)
             }
         }
     }
 }
 
-/** Every hover/press background renders in the accent (at the ripple's own alphas). */
+/** Press and hover states are neutral (ink at the ripple's own alphas), like YouTube's. */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-private fun AccentRipple(accent: Color, content: @Composable () -> Unit) {
+private fun AccentRipple(tint: Color, content: @Composable () -> Unit) {
     androidx.compose.runtime.CompositionLocalProvider(
         androidx.compose.material3.LocalRippleConfiguration provides
-            androidx.compose.material3.RippleConfiguration(color = accent),
+            androidx.compose.material3.RippleConfiguration(color = tint),
         content = content,
     )
 }

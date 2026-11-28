@@ -1,5 +1,15 @@
 package io.github.yeasirrifat.musico.ui
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -8,14 +18,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Shuffle
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -32,7 +40,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -62,7 +69,6 @@ import kmpcommon.log.Logger
 import kotlinx.coroutines.CoroutineScope
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
-import kotlin.math.max
 
 /** The engine-composed music detail link prefix ("/ytmusic/browse?id=…", see musicParse.ts) — the
  *  app routes items/deeplinks carrying it to the music detail layer instead of the WEB pages. */
@@ -122,8 +128,7 @@ fun YtMusicScreen(
         // The tab row is pinned under the app bar and elevates with it (one continuous surface),
         // exactly like Library's — the shell app bar drops its own bottom shadow for this section.
         ElevatedBarColumn {
-            YtMusicTabRow(tabs, tab, tabDrag) { tab = it }
-            HorizontalDivider(color = DesignColors.Divider)
+            YtMusicTabRow(tabs, tab) { tab = it }
         }
         SwipeTabSwitcher(
             tab,
@@ -171,18 +176,54 @@ fun YtMusicScreen(
                     onOpen = onOpen,
                     listState = session.listState,
                     onDeeplink = onDeeplink,
+                    musicShelves = current != YtMusicTab.Library,
                 )
             }
         }
     }
 }
 
-/** The music tab row — the shared [UnderlineTabRow] (2dp sliding underline) with text labels, the
- *  same treatment as Library's. */
+/**
+ * The music tabs as YouTube Music's chip strip: a soft red-tinted wash fading into the ground, then
+ * a scrolling row of chips. The selected chip inverts (white on dark, black on light) and the row
+ * keeps it in view as swipes change the tab.
+ */
 @Composable
-private fun YtMusicTabRow(tabs: List<YtMusicTab>, selected: YtMusicTab, dragProgress: Float, onSelect: (YtMusicTab) -> Unit) {
-    UnderlineTabRow(selected, tabs, dragProgress, onSelect) { t, active ->
-        TabLabel(stringResource(t.label), active)
+private fun YtMusicTabRow(tabs: List<YtMusicTab>, selected: YtMusicTab, onSelect: (YtMusicTab) -> Unit) {
+    val ground = DesignColors.Surface
+    val wash = lerp(ground, DesignColors.Accent, if (DesignColors.isDark) 0.16f else 0.07f)
+    val listState = rememberLazyListState()
+    val selectedIndex = tabs.indexOf(selected).coerceAtLeast(0)
+    LaunchedEffect(selectedIndex) { listState.animateScrollToItem((selectedIndex - 1).coerceAtLeast(0)) }
+    Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(wash, ground)))) {
+        LazyRow(
+            Modifier.fillMaxWidth(),
+            state = listState,
+            contentPadding = PaddingValues(horizontal = DesignSpacing.MarginCompact, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(DesignSpacing.Space8),
+        ) {
+            itemsIndexed(tabs, key = { _, t -> t.key }) { _, t ->
+                MusicChip(stringResource(t.label), t == selected) { onSelect(t) }
+            }
+        }
+    }
+}
+
+/** A music chip: translucent on the ground, inverted when selected, colors gliding between the two. */
+@Composable
+private fun MusicChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    val glide = MusicoMotion.move<Color>(MusicoMotion.Quick)
+    val idle = if (DesignColors.isDark) Color(0x1FFFFFFF) else Color(0x0F000000)
+    val fill by animateColorAsState(if (selected) DesignColors.InkStrong else idle, glide, label = "musicChipFill")
+    val ink by animateColorAsState(if (selected) DesignColors.OnInk else DesignColors.Ink, glide, label = "musicChipInk")
+    val shape = RoundedCornerShape(8.dp)
+    ChipTapArea(onClick, selected = selected) { indication ->
+        Text(
+            label,
+            style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Medium, color = ink),
+            maxLines = 1,
+            modifier = Modifier.clip(shape).background(fill).then(indication).chipPadding(),
+        )
     }
 }
 
@@ -316,28 +357,27 @@ internal fun PlayAllBar(onPlayAll: () -> Unit, onShuffleAll: () -> Unit) {
     }
 }
 
-/** A pill action, filled (primary) or outlined. */
+/** YouTube Music's action pill: a solid white (ink) Play, or an outlined Shuffle. */
 @Composable
 internal fun PlayPill(icon: ImageVector, label: String, filled: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val shape = RoundedCornerShape(999.dp)
     val content = if (filled) DesignColors.OnInk else DesignColors.Ink
     Row(
         modifier
+            .height(40.dp)
             .clip(shape)
             .then(if (filled) Modifier.background(DesignColors.InkStrong) else Modifier.border(1.dp, DesignColors.OutlineSoft, shape))
-            .clickable(onClick = onClick)
-            .padding(horizontal = DesignSpacing.Space16, vertical = DesignSpacing.Space8),
-        horizontalArrangement = Arrangement.spacedBy(DesignSpacing.Space4),
+            .bounceClickable(pressedScale = 0.96f, onClick = onClick)
+            .padding(horizontal = 20.dp),
+        horizontalArrangement = Arrangement.spacedBy(DesignSpacing.Space8, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, null, Modifier.size(18.dp), tint = content)
+        Icon(icon, null, Modifier.size(22.dp), tint = content)
         Text(
             label,
-            // The font's ascent outruns its descent, so a centered line box sits the caps low; lift a whole pixel.
-            Modifier.offset { IntOffset(0, -max(1, 0.4.dp.roundToPx())) },
             maxLines = 1,
             softWrap = false,
-            style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = content),
+            style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Medium, color = content),
         )
     }
 }

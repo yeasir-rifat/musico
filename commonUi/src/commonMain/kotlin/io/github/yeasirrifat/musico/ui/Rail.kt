@@ -548,12 +548,6 @@ private fun ColumnScope.RailSections(
                     }
                 }
             }
-            if (expanded) {
-                // The link text, past HeaderLink's own 4dp, starts where the section icons do.
-                Box(Modifier.fillMaxWidth().padding(start = RailExpandedIconStart - DesignSpacing.Space4)) {
-                    DrawerLinks(rail.onCheckUpdate, rail.updateWaiting, rail.websiteUrl)
-                }
-            }
         }
     }
 }

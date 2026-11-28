@@ -34,6 +34,10 @@ internal expect fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit)
 @Composable
 internal expect fun rememberTouchExplorationEnabled(): Boolean
 
+/** Whether the OS asks for reduced motion: Android with animations removed (animator scale 0), iOS Reduce Motion. False on desktop. */
+@Composable
+internal expect fun rememberReducedMotion(): Boolean
+
 /** Keeps OS chrome legible against the active theme — on Android, flips the status/navigation
  *  bar icon appearance to contrast the edge-to-edge app background. No-op elsewhere. */
 @Composable

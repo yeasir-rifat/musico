@@ -166,7 +166,17 @@ internal class VideoDetailsState(
     var replyPosting by mutableStateOf(false)
     var replyErrorCode by mutableStateOf<String?>(null)
 
+    private var started = false
+
+    /** [load] the first time only: the inline panel asks on every show, and must not fetch twice. */
+    fun ensureLoaded() {
+        if (started) return
+        started = true
+        load()
+    }
+
     fun load() {
+        started = true
         detailsErrorCode = null
         scope.launch {
             try {
@@ -393,14 +403,12 @@ internal fun VideoDetailsDialog(
     }
 }
 
+/**
+ * What the comments list needs wherever it is shown (the dialog or the inline player panel): an action
+ * failure toast, the delete confirmation, and paging in more comments near the end of [listState].
+ */
 @Composable
-private fun VideoDetailsContent(
-    state: VideoDetailsState,
-    listState: LazyListState,
-    onOpenChannel: (url: String, title: String) -> Unit,
-    modifier: Modifier,
-) {
-    val details = state.details
+internal fun CommentsEffects(state: VideoDetailsState, listState: LazyListState) {
     val snackbar = LocalSnackbar.current
     val actionError = state.actionErrorCode?.let { errorMessage(it) }
     LaunchedEffect(actionError) {
@@ -421,6 +429,35 @@ private fun VideoDetailsContent(
         if (nearEnd && state.comments.errorCode == null) state.loadMore(state.comments)
     }
     state.comments.focus.Settle(state.comments.loading, state.comments.comments.size, controlShown = state.comments.errorCode != null)
+}
+
+/**
+ * The comments as items of a list the caller owns (the player's queue list): the count, sort chips and
+ * composer, then the comments. Show [CommentsEffects] for the same state alongside it.
+ */
+internal fun LazyListScope.inlineComments(
+    state: VideoDetailsState,
+    onOpenChannel: (url: String, title: String) -> Unit,
+) {
+    val details = state.details
+    when {
+        details != null -> commentsSection(state, details, onOpenChannel)
+        state.detailsErrorCode != null -> item("comments-error") {
+            ErrorState(state.detailsErrorCode!!, Modifier.fillMaxWidth().heightIn(min = 200.dp)) { state.load() }
+        }
+        else -> item("comments-loading") { Spinner(Modifier.heightIn(min = 200.dp)) }
+    }
+}
+
+@Composable
+private fun VideoDetailsContent(
+    state: VideoDetailsState,
+    listState: LazyListState,
+    onOpenChannel: (url: String, title: String) -> Unit,
+    modifier: Modifier,
+) {
+    val details = state.details
+    CommentsEffects(state, listState)
     LazyColumn(modifier, state = listState) {
         when {
             details != null -> item("details") { DetailsHeader(state, details, onOpenChannel) }

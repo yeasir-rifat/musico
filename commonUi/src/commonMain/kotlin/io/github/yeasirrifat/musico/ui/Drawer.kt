@@ -1,5 +1,6 @@
 package io.github.yeasirrifat.musico.ui
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -25,6 +26,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,7 +35,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -41,11 +42,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.yeasirrifat.musico.ui.resources.Res
 import io.github.yeasirrifat.musico.ui.resources.app_name
 import io.github.yeasirrifat.musico.ui.resources.badge_premium
-import io.github.yeasirrifat.musico.ui.resources.update_check
 import io.github.yeasirrifat.musico.ui.resources.musico_logo_square
 import io.github.yeasirrifat.musico.ui.resources.musico_logo_transparent
 import org.jetbrains.compose.resources.painterResource
@@ -94,7 +93,8 @@ private val DrawerText: Color @Composable get() = DesignColors.Ink
 private val DrawerIcon: Color @Composable get() = DesignColors.Ink
 private val DrawerMuted: Color @Composable get() = DesignColors.InkSecondary
 private val DrawerDivider: Color @Composable get() = DesignColors.Divider
-private val DrawerActiveText: Color @Composable get() = DesignColors.AccentText
+// Exactly the brand icons' red (not the lightened AccentText), so the selected label matches its icon.
+private val DrawerActiveText: Color @Composable get() = DesignColors.Accent
 
 /** The navigation drawer: themed sheet (light, dark or AMOLED), brand header, one evenly spaced list of sections. */
 @Composable
@@ -125,9 +125,7 @@ fun AppDrawer(
         windowInsets = WindowInsets(0),
     ) {
         Column(Modifier.fillMaxHeight().padding(start = startInset)) {
-            val updateStatus = updates?.status?.collectAsStateWithLifecycle()?.value
-            val updateWaiting = updateStatus is AppUpdateStatus.Offered
-            DrawerHeader(appVersion, premium, onCheckUpdate, updateWaiting, websiteUrl)
+            DrawerHeader(premium)
             HorizontalDivider(color = DrawerDivider)
             val listed = listedSections(showCatalogue, guest, showDonate)
             // Keyed on open: Material3's drawer keeps its content composed while closed.
@@ -149,8 +147,8 @@ fun AppDrawer(
 }
 
 @Composable
-private fun DrawerHeader(appVersion: String?, premium: Boolean, onCheckUpdate: (() -> Unit)?, updateWaiting: Boolean, websiteUrl: String) {
-    Column(Modifier.fillMaxWidth().padding(start = 24.dp, end = 20.dp, top = 28.dp, bottom = 16.dp)) {
+private fun DrawerHeader(premium: Boolean) {
+    Column(Modifier.fillMaxWidth().padding(start = 24.dp, end = 20.dp, top = 28.dp, bottom = 20.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
             DrawerLogo(56.dp)
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -163,12 +161,8 @@ private fun DrawerHeader(appVersion: String?, premium: Boolean, onCheckUpdate: (
                         PremiumBadge()
                     }
                 }
-                appVersion?.let {
-                    Text(it, style = TextStyle(fontSize = 12.sp, color = DrawerMuted))
-                }
             }
         }
-        DrawerLinks(onCheckUpdate, updateWaiting, websiteUrl, onDark = true)
     }
 }
 
@@ -186,40 +180,6 @@ internal fun PremiumBadge() {
             .background(BrandGreenBg, RoundedCornerShape(4.dp))
             .border(1.dp, BrandGreenBorder, RoundedCornerShape(4.dp))
             .padding(horizontal = 6.dp, vertical = 2.dp),
-    )
-}
-
-/** Text links under the logo, as in MusicoLegacy's drawer header; accent and a trailing dot while an update is waiting. */
-@Composable
-internal fun DrawerLinks(onCheckUpdate: (() -> Unit)?, updateWaiting: Boolean, websiteUrl: String, onDark: Boolean = false) {
-    val uriHandler = LocalUriHandler.current
-    Column(Modifier.padding(top = DesignSpacing.Space16)) {
-        if (onCheckUpdate != null) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                HeaderLink(stringResource(Res.string.update_check), highlighted = updateWaiting, onDark = onDark, onClick = onCheckUpdate)
-                if (updateWaiting) {
-                    Box(Modifier.size(DesignSpacing.Space8).background(DesignColors.Accent, CircleShape))
-                }
-            }
-        }
-        HeaderLink("yeasir-rifat.github.io/musico", onDark = onDark) { uriHandler.openUri(websiteUrl) }
-    }
-}
-
-@Composable
-private fun HeaderLink(text: String, highlighted: Boolean = false, onDark: Boolean = false, onClick: () -> Unit) {
-    val rest = if (onDark) DrawerMuted else DesignColors.InkSecondary
-    Text(
-        text,
-        style = TextStyle(
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Bold,
-            color = if (highlighted) DesignColors.AccentText else rest,
-        ),
-        modifier = Modifier
-            .clip(RoundedCornerShape(DesignSpacing.Space4))
-            .bounceClickable(pressedScale = 0.97f, onClick = onClick)
-            .padding(DesignSpacing.Space4),
     )
 }
 
@@ -246,10 +206,17 @@ private fun DrawerRow(
 ) {
     val focusMod = if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier
     if (onDark) {
-        // Every row: same 48dp height, same icon slot, same start; only the label turns red when selected.
+        // Every row: same 48dp height, same icon slot, same start; the selected row sits on a neutral
+        // chip and its label turns red.
+        val rowFill by animateColorAsState(
+            if (active) androidx.compose.material3.MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+            MusicoMotion.move(MusicoMotion.Quick),
+            label = "drawerRowFill",
+        )
         Box(
             Modifier.fillMaxWidth().padding(horizontal = 12.dp).then(focusMod)
                 .clip(RoundedCornerShape(12.dp))
+                .background(rowFill)
                 .bounceClickable(pressedScale = 0.97f, onClick = onClick)
                 .semantics { selected = active },
         ) {
@@ -271,7 +238,7 @@ private fun DrawerRow(
                     style = TextStyle(
                         fontSize = 15.sp,
                         fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                        color = if (active) DrawerActiveText else DrawerText,
+                        color = if (active) (if (brandIcon) BrandRed else DrawerActiveText) else DrawerText,
                     ),
                     maxLines = 1,
                     modifier = Modifier.weight(1f),

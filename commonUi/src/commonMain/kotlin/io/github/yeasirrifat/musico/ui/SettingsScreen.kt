@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,10 +16,23 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Equalizer
+import androidx.compose.material.icons.outlined.OndemandVideo
+import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.Public
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Speed
+import androidx.compose.material.icons.outlined.Videocam
+import androidx.compose.material.icons.outlined.VolumeUp
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Switch
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -29,10 +43,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -46,13 +66,24 @@ import io.github.yeasirrifat.musico.settings.BoolSetting
 import io.github.yeasirrifat.musico.settings.flow
 import io.github.yeasirrifat.musico.settings.put
 import io.github.yeasirrifat.musico.ui.resources.Res
+import io.github.yeasirrifat.musico.ui.resources.cd_back
+import io.github.yeasirrifat.musico.ui.resources.cd_search
 import io.github.yeasirrifat.musico.ui.resources.dialog_cancel
+import io.github.yeasirrifat.musico.ui.resources.ic_sponsor_block
+import io.github.yeasirrifat.musico.ui.resources.section_settings
+import io.github.yeasirrifat.musico.ui.resources.settings_advanced
 import io.github.yeasirrifat.musico.ui.resources.settings_audio_focus
 import io.github.yeasirrifat.musico.ui.resources.settings_audio_focus_apps
 import io.github.yeasirrifat.musico.ui.resources.settings_audio_focus_calls
 import io.github.yeasirrifat.musico.ui.resources.settings_auto_update
 import io.github.yeasirrifat.musico.ui.resources.settings_auto_update_hint
+import io.github.yeasirrifat.musico.ui.resources.settings_cache_empty
+import io.github.yeasirrifat.musico.ui.resources.settings_caption_style
 import io.github.yeasirrifat.musico.ui.resources.settings_changelog
+import io.github.yeasirrifat.musico.ui.resources.settings_clear_cache
+import io.github.yeasirrifat.musico.ui.resources.settings_clear_cache_confirm
+import io.github.yeasirrifat.musico.ui.resources.settings_clear_cache_message
+import io.github.yeasirrifat.musico.ui.resources.settings_clear_cache_title
 import io.github.yeasirrifat.musico.ui.resources.settings_content_locale_hint
 import io.github.yeasirrifat.musico.ui.resources.settings_content_region
 import io.github.yeasirrifat.musico.ui.resources.settings_crash_reports
@@ -64,6 +95,9 @@ import io.github.yeasirrifat.musico.ui.resources.settings_eq_hint
 import io.github.yeasirrifat.musico.ui.resources.settings_language
 import io.github.yeasirrifat.musico.ui.resources.settings_licenses
 import io.github.yeasirrifat.musico.ui.resources.settings_licenses_intro
+import io.github.yeasirrifat.musico.ui.resources.settings_player_cache
+import io.github.yeasirrifat.musico.ui.resources.settings_search_empty
+import io.github.yeasirrifat.musico.ui.resources.settings_search_placeholder
 import io.github.yeasirrifat.musico.ui.resources.settings_section_about
 import io.github.yeasirrifat.musico.ui.resources.settings_section_appearance
 import io.github.yeasirrifat.musico.ui.resources.settings_section_content
@@ -87,6 +121,8 @@ import io.github.yeasirrifat.musico.ui.resources.settings_theme_amoled
 import io.github.yeasirrifat.musico.ui.resources.settings_theme_dark
 import io.github.yeasirrifat.musico.ui.resources.settings_theme_light
 import io.github.yeasirrifat.musico.ui.resources.settings_theme_system
+import io.github.yeasirrifat.musico.ui.resources.settings_value_off
+import io.github.yeasirrifat.musico.ui.resources.settings_value_on
 import io.github.yeasirrifat.musico.ui.resources.settings_versions
 import io.github.yeasirrifat.musico.ui.resources.settings_versions_app
 import io.github.yeasirrifat.musico.ui.resources.settings_versions_engine
@@ -94,22 +130,41 @@ import io.github.yeasirrifat.musico.ui.resources.settings_versions_player
 import io.github.yeasirrifat.musico.ui.resources.sound_eq
 import io.github.yeasirrifat.musico.ui.resources.sound_speed
 import kmpcommon.log.Logger
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import projectcommon.error.runSuspendCatching
 import projectcommon.log.captureUnlessEnvironmental
+
+internal enum class SettingsPage { Main, Advanced, SponsorBlock }
+
+/** A Settings row (or opaque block of rows) that can be listed on a page and found by the search. */
+private class SettingsEntry(
+    val page: SettingsPage,
+    val group: Int,
+    val section: String,
+    val title: String,
+    val keywords: String,
+    val underIcon: Boolean,
+    val showHeader: Boolean,
+    val content: @Composable ColumnScope.() -> Unit,
+) {
+    fun matches(query: String) =
+        title.contains(query, ignoreCase = true) || keywords.contains(query, ignoreCase = true) || section.contains(query, ignoreCase = true)
+}
 
 @Composable
 fun SettingsScreen(graph: AppGraph, signedIn: Boolean = false, onLogin: () -> Unit = {}) {
     val scope = rememberCoroutineScope()
     val uiLanguage by remember(graph) { graph.settings.flow(AppSettings.uiLanguage) }.collectAsStateWithLifecycle()
     val theme by remember(graph) { graph.settings.flow(AppSettings.theme) }.collectAsStateWithLifecycle()
-    val accent by remember(graph) { graph.settings.flow(AppSettings.themeAccent) }.collectAsStateWithLifecycle()
     // The content locale LIVES in the engine; this screen has exactly two jobs: ask the engine for
     // the region menu + the current pick (one call, when the screen opens and again after a pick),
     // and report picks with applyYtLocale. There is ONE language: the app language doubles as the
@@ -135,137 +190,405 @@ fun SettingsScreen(graph: AppGraph, signedIn: Boolean = false, onLogin: () -> Un
     fun pickLocale(gl: String) {
         scope.launch { applyLocale(gl) }
     }
+    val config by remember(graph) { graph.remoteConfig ?: emptyFlow() }.collectAsStateWithLifecycle(initialValue = null)
+
+    var page by remember { mutableStateOf(SettingsPage.Main) }
+    var searching by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf(TextFieldValue()) }
+    fun open(target: SettingsPage) {
+        page = target
+        searching = false
+        query = TextFieldValue()
+    }
+    val navigateToSection = LocalNavigateToSection.current
+    val leave: () -> Unit = {
+        when {
+            searching -> {
+                searching = false
+                query = TextFieldValue()
+            }
+            page != SettingsPage.Main -> page = SettingsPage.Main
+            else -> navigateToSection(AppSection.Discover)
+        }
+    }
+    NestedBackHandler(enabled = searching || page != SettingsPage.Main, onBack = leave)
+
+    val title = stringResource(
+        when (page) {
+            SettingsPage.Main -> Res.string.section_settings
+            SettingsPage.Advanced -> Res.string.settings_advanced
+            SettingsPage.SponsorBlock -> Res.string.settings_sponsor_block
+        },
+    )
+    val searchLabel = stringResource(Res.string.cd_search)
+    val backLabel = stringResource(Res.string.cd_back)
+    val searchPlaceholder = stringResource(Res.string.settings_search_placeholder)
+    ReplaceAppBar(enabled = true) {
+        if (searching) {
+            SearchInputBar(
+                value = query,
+                onValue = { query = it },
+                onSubmit = {},
+                onBack = leave,
+                placeholder = searchPlaceholder,
+            )
+        } else {
+            ElevatedBarColumn {
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    SettingsBarButton(Icons.AutoMirrored.Filled.ArrowBack, backLabel, leave)
+                    Text(
+                        title,
+                        style = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.Bold, color = DesignColors.Ink),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f).semantics { heading() },
+                    )
+                    SettingsBarButton(Icons.Filled.Search, searchLabel) { searching = true }
+                }
+            }
+        }
+    }
+
+    val sAppearance = stringResource(Res.string.settings_section_appearance)
+    val sContent = stringResource(Res.string.settings_section_content)
+    val sPlayback = stringResource(Res.string.settings_section_playback)
+    val sAdvanced = stringResource(Res.string.settings_advanced)
+    val sDownloads = stringResource(Res.string.settings_section_downloads)
+    val sDevices = stringResource(Res.string.settings_section_devices)
+    val sPrivacy = stringResource(Res.string.settings_section_privacy)
+    val sAbout = stringResource(Res.string.settings_section_about)
+    val sDebug = stringResource(Res.string.settings_debug)
+
+    val entries = mutableListOf<SettingsEntry>()
+    fun entry(
+        at: SettingsPage,
+        group: Int,
+        section: String,
+        label: String,
+        keywords: String = "",
+        underIcon: Boolean = false,
+        showHeader: Boolean = false,
+        content: @Composable ColumnScope.() -> Unit,
+    ) {
+        entries += SettingsEntry(at, group, section, label, keywords, underIcon, showHeader, content)
+    }
+
+    entry(SettingsPage.Main, 0, sAppearance, stringResource(Res.string.settings_theme), underIcon = true, showHeader = true) {
+        ThemeRow(
+            current = theme,
+            onSelect = { value -> scope.launch { graph.settings.put(AppSettings.theme, value) } },
+        )
+    }
+    entry(SettingsPage.Main, 0, sAppearance, stringResource(Res.string.settings_language), underIcon = true, showHeader = true) {
+        LanguageRow(
+            current = uiLanguage.ifBlank { defaultUiLanguageTag() },
+            onSelect = { tag ->
+                scope.launch {
+                    // The put rebuilds the app under key(tag), cancelling this screen's scope —
+                    // the engine notify must outlive it.
+                    withContext(NonCancellable) {
+                        // Persist FIRST: apply is only the notify — the engine re-pulls this setting.
+                        graph.settings.put(AppSettings.uiLanguage, tag)
+                        applyLocale(gl = null)
+                    }
+                }
+            },
+        )
+    }
+    entry(
+        SettingsPage.Main,
+        1,
+        sContent,
+        stringResource(Res.string.settings_content_region),
+        keywords = stringResource(Res.string.settings_content_locale_hint),
+        underIcon = true,
+        showHeader = true,
+    ) {
+        ContentLocaleRow(
+            title = stringResource(Res.string.settings_content_region),
+            current = options.gl,
+            options = options.regions,
+            loading = loadingOptions,
+            onSelect = { code -> pickLocale(gl = code) },
+        )
+    }
+    entry(
+        SettingsPage.Main,
+        2,
+        sPlayback,
+        stringResource(Res.string.sound_speed),
+        keywords = stringResource(Res.string.settings_speed_hint),
+        underIcon = true,
+        showHeader = true,
+    ) { SpeedRow(graph) }
+    entry(
+        SettingsPage.Main,
+        2,
+        sPlayback,
+        stringResource(Res.string.sound_eq),
+        keywords = stringResource(Res.string.settings_eq_hint),
+        underIcon = true,
+        showHeader = true,
+    ) { EqualizerRow(graph) }
+    entry(
+        SettingsPage.Main,
+        2,
+        sPlayback,
+        stringResource(Res.string.settings_enable_pip),
+        keywords = stringResource(Res.string.settings_enable_pip_hint),
+        underIcon = true,
+        showHeader = true,
+    ) {
+        ToggleRow(
+            graph,
+            AppSettings.enablePip,
+            Res.string.settings_enable_pip,
+            Res.string.settings_enable_pip_hint,
+            icon = rememberVectorPainter(Icons.Outlined.Videocam),
+        )
+    }
+    entry(SettingsPage.Main, 2, sPlayback, stringResource(Res.string.settings_caption_style), underIcon = true, showHeader = true) { CaptionStyleRow(graph) }
+    if (graph.audioFocusSetting) {
+        entry(SettingsPage.Main, 3, sPlayback, stringResource(Res.string.settings_audio_focus), underIcon = true) { AudioFocusRow(graph) }
+    }
+    entry(
+        SettingsPage.Main,
+        3,
+        sPlayback,
+        stringResource(Res.string.settings_sponsor_block),
+        keywords = stringResource(Res.string.settings_sponsor_block_hint),
+        underIcon = true,
+    ) { SponsorBlockRow(graph, onOpen = { open(SettingsPage.SponsorBlock) }) }
+    entry(SettingsPage.Main, 4, sAdvanced, sAdvanced, underIcon = true) {
+        SettingsItem(
+            title = sAdvanced,
+            icon = rememberVectorPainter(Icons.Outlined.Settings),
+            chevron = true,
+            onClick = { open(SettingsPage.Advanced) },
+        )
+    }
+    if (graph.playerCache != null) {
+        entry(SettingsPage.Main, 4, sAdvanced, stringResource(Res.string.settings_clear_cache), underIcon = true) { ClearCacheRow(graph) }
+    }
+
+    entry(
+        SettingsPage.Advanced,
+        10,
+        sPlayback,
+        stringResource(Res.string.settings_stable_volume),
+        keywords = stringResource(Res.string.settings_stable_volume_hint),
+        showHeader = true,
+    ) {
+        ToggleRow(
+            graph,
+            AppSettings.stableVolume,
+            Res.string.settings_stable_volume,
+            Res.string.settings_stable_volume_hint,
+            showHint = true,
+        )
+    }
+    if (graph.playerCache != null) {
+        entry(SettingsPage.Advanced, 10, sPlayback, stringResource(Res.string.settings_player_cache), showHeader = true) {
+            PlayerCacheRow(graph)
+        }
+    }
+    if (graph.downloads != null) {
+        entry(SettingsPage.Advanced, 11, sDownloads, sDownloads, showHeader = true) { DownloadSettingsRows(graph) }
+    }
+    if (graph.exportSessionCookies != null && graph.scanQrCode != null &&
+        graph.confirmDeviceOwner != null && graph.api != null
+    ) {
+        entry(SettingsPage.Advanced, 12, sDevices, sDevices, showHeader = true) {
+            LinkDevicesRow(graph, signedIn = signedIn, onLogin = onLogin)
+        }
+    }
+    // Both telemetry consents are LIVE: the shells mirror them into the send-gates, so nothing
+    // leaves the app while a switch is off, and no restart is needed either way.
+    entry(
+        SettingsPage.Advanced,
+        13,
+        sPrivacy,
+        stringResource(Res.string.settings_crash_reports),
+        keywords = stringResource(Res.string.settings_crash_reports_hint),
+        showHeader = true,
+    ) {
+        ToggleRow(graph, AppSettings.crashReports, Res.string.settings_crash_reports, Res.string.settings_crash_reports_hint, showHint = true)
+    }
+    entry(
+        SettingsPage.Advanced,
+        13,
+        sPrivacy,
+        stringResource(Res.string.settings_stats),
+        keywords = stringResource(Res.string.settings_stats_hint),
+        showHeader = true,
+    ) {
+        ToggleRow(graph, AppSettings.stats, Res.string.settings_stats, Res.string.settings_stats_hint, showHint = true)
+    }
+    entry(SettingsPage.Advanced, 14, sAbout, stringResource(Res.string.settings_versions), showHeader = true) { VersionsRow(graph) }
+    // Download updates in the background (on by default); installing still waits for a tap.
+    if (graph.updates != null) {
+        entry(
+            SettingsPage.Advanced,
+            14,
+            sAbout,
+            stringResource(Res.string.settings_auto_update),
+            keywords = stringResource(Res.string.settings_auto_update_hint),
+            showHeader = true,
+        ) {
+            ToggleRow(graph, AppSettings.autoDownloadUpdates, Res.string.settings_auto_update, Res.string.settings_auto_update_hint, showHint = true)
+        }
+    }
+    val links = AppLinks(config)
+    config?.features?.changelogUrl?.let { url ->
+        entry(SettingsPage.Advanced, 14, sAbout, stringResource(Res.string.settings_changelog), showHeader = true) {
+            LinkRow(Res.string.settings_changelog, url)
+        }
+    }
+    entry(SettingsPage.Advanced, 14, sAbout, stringResource(Res.string.settings_source_code), showHeader = true) {
+        LinkRow(Res.string.settings_source_code, links.sourceCode)
+    }
+    entry(SettingsPage.Advanced, 14, sAbout, stringResource(Res.string.settings_terms), showHeader = true) {
+        LinkRow(Res.string.settings_terms, links.terms)
+    }
+    entry(SettingsPage.Advanced, 14, sAbout, stringResource(Res.string.settings_licenses), showHeader = true) { LicensesRow() }
+    entry(
+        SettingsPage.Advanced,
+        15,
+        sDebug,
+        stringResource(Res.string.settings_show_fps),
+        keywords = stringResource(Res.string.settings_show_fps_hint),
+        showHeader = true,
+    ) {
+        ToggleRow(graph, AppSettings.showFps, Res.string.settings_show_fps, Res.string.settings_show_fps_hint, showHint = true)
+    }
 
     // Report scroll to the shell so the app bar lifts once the content scrolls under it (every other
     // scrolling screen does this via TrackScroll; without it the bar never elevates).
     val scrollState = rememberScrollState()
     TrackScroll { scrollState.canScrollBackward }
+    LaunchedEffect(page, searching) { scrollState.scrollTo(0) }
     Column(Modifier.fillMaxSize().verticalScroll(scrollState).padding(bottom = DesignSpacing.SettingsSectionGap + LocalMiniPlayerInset.current)) {
-        SettingsSection(Res.string.settings_section_appearance) {
-            ThemeRow(
-                current = theme,
-                onSelect = { value -> scope.launch { graph.settings.put(AppSettings.theme, value) } },
-            )
-            LanguageRow(
-                current = uiLanguage.ifBlank { defaultUiLanguageTag() },
-                onSelect = { tag ->
-                    scope.launch {
-                        // The put rebuilds the app under key(tag), cancelling this screen's scope —
-                        // the engine notify must outlive it.
-                        withContext(NonCancellable) {
-                            // Persist FIRST: apply is only the notify — the engine re-pulls this setting.
-                            graph.settings.put(AppSettings.uiLanguage, tag)
-                            applyLocale(gl = null)
-                        }
-                    }
-                },
-            )
-        }
-        SettingsSection(Res.string.settings_section_content) {
-            ContentLocaleRow(
-                title = stringResource(Res.string.settings_content_region),
-                subtitle = stringResource(Res.string.settings_content_locale_hint),
-                current = options.gl,
-                options = options.regions,
-                loading = loadingOptions,
-                onSelect = { code -> pickLocale(gl = code) },
-            )
-        }
-        SettingsSection(Res.string.settings_section_playback) {
-            SoundRow(graph, speed = true)
-            SoundRow(graph, speed = false)
-            CaptionStyleRow(graph)
-            ToggleRow(graph, AppSettings.enablePip, Res.string.settings_enable_pip, Res.string.settings_enable_pip_hint)
-            if (graph.audioFocusSetting) AudioFocusRow(graph)
-            ToggleRow(
-                graph,
-                AppSettings.sponsorBlockEnabled,
-                Res.string.settings_sponsor_block,
-                Res.string.settings_sponsor_block_hint,
-            )
-            ToggleRow(graph, AppSettings.stableVolume, Res.string.settings_stable_volume, Res.string.settings_stable_volume_hint)
-            PlayerCacheRow(graph)
-        }
-        if (graph.downloads != null) {
-            SettingsSection(Res.string.settings_section_downloads) { DownloadSettingsRows(graph) }
-        }
-        if (graph.exportSessionCookies != null && graph.scanQrCode != null &&
-            graph.confirmDeviceOwner != null && graph.api != null
-        ) {
-            SettingsSection(Res.string.settings_section_devices) {
-                LinkDevicesRow(graph, signedIn = signedIn, onLogin = onLogin)
+        when {
+            searching -> SearchResults(entries, query.text.trim())
+            page == SettingsPage.SponsorBlock -> {
+                SettingsGap()
+                SettingsCard {
+                    ToggleRow(
+                        graph,
+                        AppSettings.sponsorBlockEnabled,
+                        Res.string.settings_sponsor_block,
+                        Res.string.settings_sponsor_block_hint,
+                        icon = painterResource(Res.drawable.ic_sponsor_block),
+                        showHint = true,
+                    )
+                }
             }
-        }
-        // Both telemetry consents are LIVE: the shells mirror them into the send-gates, so nothing
-        // leaves the app while a switch is off, and no restart is needed either way.
-        SettingsSection(Res.string.settings_section_privacy) {
-            ToggleRow(graph, AppSettings.crashReports, Res.string.settings_crash_reports, Res.string.settings_crash_reports_hint)
-            ToggleRow(graph, AppSettings.stats, Res.string.settings_stats, Res.string.settings_stats_hint)
-        }
-        SettingsSection(Res.string.settings_section_about) {
-            VersionsRow(graph)
-            // Download updates in the background (on by default); installing still waits for a tap.
-            if (graph.updates != null) {
-                ToggleRow(graph, AppSettings.autoDownloadUpdates, Res.string.settings_auto_update, Res.string.settings_auto_update_hint)
-            }
-            val config by remember(graph) { graph.remoteConfig ?: emptyFlow() }.collectAsStateWithLifecycle(initialValue = null)
-            config?.features?.changelogUrl?.let { LinkRow(Res.string.settings_changelog, it) }
-            val links = AppLinks(config)
-            LinkRow(Res.string.settings_source_code, links.sourceCode)
-            LinkRow(Res.string.settings_terms, links.terms)
-            LicensesRow()
-        }
-        SettingsSection(Res.string.settings_debug) {
-            ToggleRow(graph, AppSettings.showFps, Res.string.settings_show_fps, Res.string.settings_show_fps_hint)
+            else -> PageGroups(entries.filter { it.page == page })
         }
     }
 }
 
 @Composable
-private fun SoundRow(graph: AppGraph, speed: Boolean) {
-    var open by remember { mutableStateOf(false) }
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clickable { open = true }
-            .padding(horizontal = DesignSpacing.SettingsRowHorizontal, vertical = DesignSpacing.SettingsRowVertical),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                stringResource(if (speed) Res.string.sound_speed else Res.string.sound_eq),
-                style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = DesignColors.Ink),
-            )
+private fun PageGroups(entries: List<SettingsEntry>) {
+    entries.groupBy { it.group }.values.forEach { rows ->
+        if (rows.first().showHeader) SettingsHeader(rows.first().section) else SettingsGap()
+        SettingsCard {
+            rows.forEachIndexed { index, row ->
+                if (index > 0) SettingsDivider(underIcon = row.underIcon)
+                row.content(this)
+            }
         }
     }
-    if (open) {
-        if (speed) PlaybackFxSheet(graph.player, onDismiss = { open = false })
-        else EqualizerFxSheet(graph, onDismiss = { open = false })
+}
+
+@Composable
+private fun SearchResults(entries: List<SettingsEntry>, query: String) {
+    val hits = if (query.isEmpty()) entries else entries.filter { it.matches(query) }
+    if (hits.isEmpty()) {
+        Text(
+            stringResource(Res.string.settings_search_empty),
+            style = TextStyle(fontSize = 15.sp, color = DesignColors.InkSecondary, textAlign = TextAlign.Center),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 48.dp),
+        )
+        return
     }
+    hits.groupBy { it.section }.forEach { (section, rows) ->
+        SettingsHeader(section)
+        SettingsCard {
+            rows.forEachIndexed { index, row ->
+                if (index > 0) SettingsDivider(underIcon = row.underIcon)
+                row.content(this)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SpeedRow(graph: AppGraph) {
+    var open by remember { mutableStateOf(false) }
+    val config by graph.player.config.collectAsStateWithLifecycle()
+    SettingsItem(
+        title = stringResource(Res.string.sound_speed),
+        icon = rememberVectorPainter(Icons.Outlined.Speed),
+        value = speedLabel(config.speed),
+        chevron = true,
+        onClick = { open = true },
+    )
+    if (open) PlaybackFxSheet(graph.player, onDismiss = { open = false })
+}
+
+private fun speedLabel(speed: Float): String {
+    val text = trimFloat(speed)
+    return (if ('.' in text) text else "$text.0") + "x"
+}
+
+@Composable
+private fun EqualizerRow(graph: AppGraph) {
+    var open by remember { mutableStateOf(false) }
+    SettingsItem(
+        title = stringResource(Res.string.sound_eq),
+        icon = rememberVectorPainter(Icons.Outlined.Equalizer),
+        chevron = true,
+        onClick = { open = true },
+    )
+    if (open) EqualizerFxSheet(graph, onDismiss = { open = false })
 }
 
 /** A boolean setting as a switch row: tap anywhere to flip, persisted immediately. */
 @Composable
-internal fun ToggleRow(graph: AppGraph, setting: BoolSetting, title: StringResource, hint: StringResource) {
+internal fun ToggleRow(
+    graph: AppGraph,
+    setting: BoolSetting,
+    title: StringResource,
+    hint: StringResource,
+    icon: Painter? = null,
+    showHint: Boolean = false,
+) {
     val scope = rememberCoroutineScope()
     val enabled by remember(graph, setting) { graph.settings.flow(setting) }.collectAsStateWithLifecycle()
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .toggleable(value = enabled, role = Role.Switch) { scope.launch { graph.settings.put(setting, it) } }
-            .padding(horizontal = DesignSpacing.SettingsRowHorizontal, vertical = DesignSpacing.SettingsRowVertical),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                stringResource(title),
-                style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = DesignColors.Ink),
-            )
-        }
-        CompactSwitch(enabled)
-    }
+    SettingsItem(
+        title = stringResource(title),
+        modifier = Modifier.toggleable(value = enabled, role = Role.Switch) { scope.launch { graph.settings.put(setting, it) } },
+        icon = icon,
+        subtitle = if (showHint) stringResource(hint) else null,
+        trailing = { CompactSwitch(enabled) },
+    )
+}
+
+@Composable
+private fun SponsorBlockRow(graph: AppGraph, onOpen: () -> Unit) {
+    val enabled by remember(graph) { graph.settings.flow(AppSettings.sponsorBlockEnabled) }.collectAsStateWithLifecycle()
+    SettingsItem(
+        title = stringResource(Res.string.settings_sponsor_block),
+        icon = painterResource(Res.drawable.ic_sponsor_block),
+        value = stringResource(if (enabled) Res.string.settings_value_on else Res.string.settings_value_off),
+        chevron = true,
+        onClick = onOpen,
+    )
 }
 
 private val AudioFocusOptions: List<Pair<String, StringResource>> = listOf(
@@ -278,33 +601,81 @@ private fun AudioFocusRow(graph: AppGraph) {
     val scope = rememberCoroutineScope()
     val current by remember(graph) { graph.settings.flow(AppSettings.audioFocus) }.collectAsStateWithLifecycle()
     var open by remember { mutableStateOf(false) }
-    Box {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .clickable { open = true }
-                .padding(horizontal = DesignSpacing.SettingsRowHorizontal, vertical = DesignSpacing.SettingsRowVertical),
+    val title = stringResource(Res.string.settings_audio_focus)
+    val selected = (AudioFocusOptions.firstOrNull { it.first == current } ?: AudioFocusOptions.first()).first
+    val entries = AudioFocusOptions.map { (value, label) -> YtLocaleOption(value, stringResource(label)) }
+    SettingsItem(
+        title = title,
+        icon = rememberVectorPainter(Icons.Outlined.VolumeUp),
+        subtitle = entries.first { it.code == selected }.label,
+        chevron = true,
+        onClick = { open = true },
+    )
+    if (open) {
+        LocalePickerDialog(
+            title = title,
+            entries = entries,
+            current = selected,
+            loading = false,
+            onSelect = { value ->
+                open = false
+                scope.launch { graph.settings.put(AppSettings.audioFocus, value) }
+            },
+            onDismiss = { open = false },
+        )
+    }
+}
+
+@Composable
+private fun ClearCacheRow(graph: AppGraph) {
+    val cache = graph.playerCache ?: return
+    val scope = rememberCoroutineScope()
+    var used by remember { mutableStateOf(0L) }
+    var revision by remember { mutableStateOf(0) }
+    var confirm by remember { mutableStateOf(false) }
+    LaunchedEffect(cache, revision) { used = withContext(Dispatchers.IO) { cache.blobs.totalSize() } }
+    SettingsItem(
+        title = stringResource(Res.string.settings_clear_cache),
+        icon = rememberVectorPainter(Icons.Outlined.Delete),
+        value = if (used > 0) cacheSizeLabel(used) else stringResource(Res.string.settings_cache_empty),
+        chevron = used > 0,
+        onClick = if (used > 0) ({ confirm = true }) else null,
+    )
+    if (confirm) {
+        val message = stringResource(Res.string.settings_clear_cache_message, cacheSizeLabel(used))
+        ElevatedBarDialog(
+            title = stringResource(Res.string.settings_clear_cache_title),
+            onDismiss = { confirm = false },
+            canScrollBackward = false,
+            canScrollForward = false,
+            buttons = {
+                DialogSecondaryButton(stringResource(Res.string.dialog_cancel)) { confirm = false }
+                TextButton(
+                    onClick = {
+                        confirm = false
+                        scope.launch {
+                            runSuspendCatching {
+                                withContext(Dispatchers.IO) {
+                                    val budget = cache.blobs.maxSize
+                                    try {
+                                        cache.blobs.setMaxSize(0)
+                                    } finally {
+                                        cache.blobs.setMaxSize(budget)
+                                    }
+                                    cache.index.cleanup(cache.blobs.keys())
+                                }
+                            }.onFailure { graph.logger?.fork("settings")?.captureUnlessEnvironmental(it, "clear player cache failed") }
+                            revision++
+                        }
+                    },
+                ) { Text(stringResource(Res.string.settings_clear_cache_confirm), color = DesignColors.Accent) }
+            },
         ) {
             Text(
-                stringResource(Res.string.settings_audio_focus),
-                style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = DesignColors.Ink),
+                message,
+                Modifier.fillMaxWidth().padding(horizontal = DesignSpacing.Space24, vertical = DesignSpacing.Space16),
+                style = TextStyle(fontSize = 14.sp, color = DesignColors.Ink, lineHeight = 20.sp),
             )
-            Text(
-                stringResource((AudioFocusOptions.firstOrNull { it.first == current } ?: AudioFocusOptions.first()).second),
-                style = TextStyle(fontSize = 12.sp, color = DesignColors.InkSecondary),
-                modifier = Modifier.padding(top = DesignSpacing.Space2),
-            )
-        }
-        AppDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            AudioFocusOptions.forEach { (value, label) ->
-                DropdownMenuItem(
-                    text = { Text(stringResource(label)) },
-                    onClick = {
-                        open = false
-                        scope.launch { graph.settings.put(AppSettings.audioFocus, value) }
-                    },
-                )
-            }
         }
     }
 }
@@ -312,13 +683,10 @@ private fun AudioFocusRow(graph: AppGraph) {
 @Composable
 private fun LinkRow(label: StringResource, url: String) {
     val uriHandler = LocalUriHandler.current
-    Text(
-        stringResource(label),
-        style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = DesignColors.Ink),
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { uriHandler.openUri(url) }
-            .padding(horizontal = DesignSpacing.SettingsRowHorizontal, vertical = DesignSpacing.SettingsRowVertical),
+    SettingsItem(
+        title = stringResource(label),
+        onClick = { uriHandler.openUri(url) },
+        trailing = { Icon(Icons.AutoMirrored.Outlined.OpenInNew, null, Modifier.size(20.dp), tint = DesignColors.InkFaint) },
     )
 }
 
@@ -334,23 +702,7 @@ private fun VersionsRow(graph: AppGraph) {
         stringResource(Res.string.settings_versions_engine, engine?.toString() ?: "—"),
         stringResource(Res.string.settings_versions_player, player?.toString() ?: "—"),
     )
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = DesignSpacing.SettingsRowHorizontal, vertical = DesignSpacing.SettingsRowVertical),
-    ) {
-        Text(
-            stringResource(Res.string.settings_versions),
-            style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = DesignColors.Ink),
-        )
-        Text(
-            parts.joinToString(" · "),
-            style = TextStyle(fontSize = 12.sp, color = DesignColors.InkSecondary),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = DesignSpacing.Space2),
-        )
-    }
+    SettingsItem(title = stringResource(Res.string.settings_versions), subtitle = parts.joinToString(" · "))
 }
 
 /** Settings → Open source licenses: the shipped third-party components ([OssComponents]) in the
@@ -358,14 +710,7 @@ private fun VersionsRow(graph: AppGraph) {
 @Composable
 private fun LicensesRow() {
     var open by remember { mutableStateOf(false) }
-    Text(
-        stringResource(Res.string.settings_licenses),
-        style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = DesignColors.Ink),
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { open = true }
-            .padding(horizontal = DesignSpacing.SettingsRowHorizontal, vertical = DesignSpacing.SettingsRowVertical),
-    )
+    SettingsItem(title = stringResource(Res.string.settings_licenses), chevron = true, onClick = { open = true })
     if (open) {
         val listState = rememberLazyListState()
         val uriHandler = LocalUriHandler.current
@@ -426,7 +771,6 @@ private fun LicensesRow() {
 @Composable
 private fun ContentLocaleRow(
     title: String,
-    subtitle: String,
     current: String,
     options: List<YtLocaleOption>,
     loading: Boolean,
@@ -434,27 +778,13 @@ private fun ContentLocaleRow(
 ) {
     var open by remember { mutableStateOf(false) }
     fun labelOf(code: String) = options.firstOrNull { it.code.equals(code, ignoreCase = true) }?.label ?: code
-    // Title + caption are one row: the whole two-line block is the hover/click target, and the value
-    // sits vertically centred against it (Row-level CenterVertically).
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clickable { open = true }
-            .padding(horizontal = DesignSpacing.SettingsRowHorizontal, vertical = DesignSpacing.SettingsRowVertical),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                title,
-                style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = DesignColors.Ink),
-            )
-        }
-        Text(
-            labelOf(current),
-            style = TextStyle(fontSize = 13.sp, color = DesignColors.InkSecondary),
-        )
-    }
+    SettingsItem(
+        title = title,
+        icon = rememberVectorPainter(Icons.Outlined.OndemandVideo),
+        value = labelOf(current),
+        chevron = true,
+        onClick = { open = true },
+    )
     if (open) {
         LocalePickerDialog(
             title = title,
@@ -477,7 +807,7 @@ private fun ContentLocaleRow(
  * continues past their edge — the ElevatedBarColumn idiom.
  */
 @Composable
-private fun LocalePickerDialog(
+internal fun LocalePickerDialog(
     title: String,
     entries: List<YtLocaleOption>,
     current: String,
@@ -526,7 +856,7 @@ private fun LocalePickerDialog(
     }
 }
 
-/** M3's stock 52×32 Switch reads oversized against the 14sp row text — scaled to row weight.
+/** M3's stock 52×32 Switch reads oversized against the row text — scaled to row weight.
  *  scale() shrinks the visual only (the layout slot stays M3's), which is fine in a text-tall row. */
 @Composable
 internal fun CompactSwitch(checked: Boolean) {
@@ -544,32 +874,25 @@ private val ThemeOptions: List<Pair<String, StringResource>> = listOf(
 @Composable
 private fun ThemeRow(current: String, onSelect: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clickable { open = true }
-            .padding(horizontal = DesignSpacing.SettingsRowHorizontal, vertical = DesignSpacing.SettingsRowVertical),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            stringResource(Res.string.settings_theme),
-            style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = DesignColors.Ink),
-            modifier = Modifier.weight(1f),
+    val title = stringResource(Res.string.settings_theme)
+    val entries = ThemeOptions.map { (value, label) -> YtLocaleOption(value, stringResource(label)) }
+    val selected = (ThemeOptions.firstOrNull { it.first == current } ?: ThemeOptions.first()).first
+    SettingsItem(
+        title = title,
+        icon = rememberVectorPainter(Icons.Outlined.Palette),
+        value = entries.first { it.code == selected }.label,
+        chevron = true,
+        onClick = { open = true },
+    )
+    if (open) {
+        LocalePickerDialog(
+            title = title,
+            entries = entries,
+            current = selected,
+            loading = false,
+            onSelect = { value -> onSelect(value); open = false },
+            onDismiss = { open = false },
         )
-        // The menu anchors to the value text, so it drops on the right under the current choice —
-        // anchored to the row it would open at the far-away left edge of the screen.
-        Box {
-            Text(
-                stringResource((ThemeOptions.firstOrNull { it.first == current } ?: ThemeOptions.first()).second),
-                style = TextStyle(fontSize = 13.sp, color = DesignColors.InkSecondary),
-            )
-            AppDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-                ThemeOptions.forEach { (value, label) ->
-                    DropdownMenuItem(text = { Text(stringResource(label)) }, onClick = { onSelect(value); open = false })
-                }
-            }
-        }
     }
 }
 
@@ -577,24 +900,13 @@ private fun ThemeRow(current: String, onSelect: (String) -> Unit) {
 @Composable
 private fun LanguageRow(current: String, onSelect: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clickable { open = true }
-            .padding(horizontal = DesignSpacing.SettingsRowHorizontal, vertical = DesignSpacing.SettingsRowVertical),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            stringResource(Res.string.settings_language),
-            style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = DesignColors.Ink),
-            modifier = Modifier.weight(1f),
-        )
-        Text(
-            UiLanguages.firstOrNull { it.tag == current }?.nativeName ?: current,
-            style = TextStyle(fontSize = 13.sp, color = DesignColors.InkSecondary),
-        )
-    }
+    SettingsItem(
+        title = stringResource(Res.string.settings_language),
+        icon = rememberVectorPainter(Icons.Outlined.Public),
+        value = UiLanguages.firstOrNull { it.tag == current }?.nativeName ?: current,
+        chevron = true,
+        onClick = { open = true },
+    )
     if (open) {
         val entries = remember { UiLanguages.map { YtLocaleOption(it.tag, it.nativeName) } }
         LocalePickerDialog(

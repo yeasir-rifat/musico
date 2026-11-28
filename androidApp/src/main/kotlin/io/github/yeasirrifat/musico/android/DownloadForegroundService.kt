@@ -280,13 +280,7 @@ class DownloadForegroundService : Service() {
     private suspend fun taskCard(task: DownloadTask): Notification {
         val status = statusLine(task)
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(
-                when (task.state) {
-                    DownloadState.COMPLETED -> android.R.drawable.stat_sys_download_done
-                    DownloadState.FAILED -> android.R.drawable.stat_notify_error
-                    else -> android.R.drawable.stat_sys_download
-                },
-            )
+            .setSmallIcon(R.drawable.ic_stat_musico)
             .setContentTitle(task.title)
             // The platform template gives the progress bar the content-text row, so the status
             // rides the HEADER (subText) where it is always visible; contentText still covers
@@ -363,7 +357,7 @@ class DownloadForegroundService : Service() {
         val active = tasks.filter { it.state.isActive }
         val permille = aggregatePermille(tasks)
         return summaryBuilder()
-            .setSmallIcon(android.R.drawable.stat_sys_download)
+            .setSmallIcon(R.drawable.ic_stat_musico)
             .setContentTitle(getString(R.string.notification_downloads_multi, active.size))
             .setOngoing(true)
             .apply {
@@ -375,7 +369,7 @@ class DownloadForegroundService : Service() {
     }
 
     private fun placeholderSummary(): Notification = summaryBuilder()
-        .setSmallIcon(android.R.drawable.stat_sys_download)
+        .setSmallIcon(R.drawable.ic_stat_musico)
         .setContentTitle(getString(R.string.notification_downloads_running))
         .setOngoing(true)
         .setProgress(0, 0, true)
@@ -390,7 +384,7 @@ class DownloadForegroundService : Service() {
             pausedRun.takeIf { it > 0 }?.let { getString(R.string.downloads_summary_paused, it) },
         ).joinToString(" · ")
         return summaryBuilder()
-            .setSmallIcon(android.R.drawable.stat_sys_download_done)
+            .setSmallIcon(R.drawable.ic_stat_musico)
             .setContentTitle(getString(R.string.download_notification_channel))
             .setContentText(text)
             .setAutoCancel(true)

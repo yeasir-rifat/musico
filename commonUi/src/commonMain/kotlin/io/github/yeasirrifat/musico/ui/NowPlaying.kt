@@ -39,6 +39,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -122,15 +123,21 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -250,6 +257,7 @@ import io.github.yeasirrifat.musico.ui.resources.sound_eq
 import io.github.yeasirrifat.musico.ui.resources.sponsor_block_excluded
 import io.github.yeasirrifat.musico.ui.resources.sponsor_block_included
 import io.github.yeasirrifat.musico.ui.resources.up_next
+import io.github.yeasirrifat.musico.ui.resources.video_details_comments
 import io.github.yeasirrifat.musico.ui.resources.video_quality_auto
 import io.github.yeasirrifat.musico.ui.resources.yt_playlist_queue_empty
 import io.github.yeasirrifat.musico.ui.sponsorblock.SponsorBlockState
@@ -306,11 +314,15 @@ fun MiniPlayer(
     surface: (@Composable (Modifier) -> Unit)? = null,
     onExpand: () -> Unit,
     modifier: Modifier = Modifier,
+    /** When given, dragging the bar up pulls the full player up under the finger. */
+    rise: SheetRise? = null,
 ) {
     val status by coordinator.player.status.collectAsStateWithLifecycle()
     val progress by coordinator.player.progress.collectAsStateWithLifecycle()
     val queue by coordinator.player.queue.collectAsStateWithLifecycle()
     val item = queue.currentItem ?: return
+    // Same color as the full player's top, so the mini bar and the sheet that rises from it match.
+    val miniTone = lerp(DesignColors.SurfaceDim, rememberArtTint(item.displayThumbnailUrl), 0.45f)
 
     SwipeDownDismissBox(
         onDismiss = {
@@ -325,12 +337,15 @@ fun MiniPlayer(
         Column(
             Modifier
                 .fillMaxWidth()
-                .background(DesignColors.SurfaceDim),
+                .background(miniTone),
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .swipeUpToExpand(onExpand = onExpand, enabled = platformUsesTouch && !desktopLayoutHole)
+                    .let {
+                        val touch = platformUsesTouch && !desktopLayoutHole
+                        if (rise != null) it.dragUpToExpand(rise, onExpand, touch) else it.swipeUpToExpand(onExpand = onExpand, enabled = touch)
+                    }
                     .swipeToSkip(
                         onNext = { coordinator.player.skipNext() },
                         onPrevious = { coordinator.player.skipPrev() },
@@ -482,6 +497,8 @@ fun NowPlayingScreen(
     onPeek: (Float) -> Unit = {},
     onOpenChannel: (url: String, title: String) -> Unit = { _, _ -> },
     onLogin: () -> Unit = {},
+    /** Set when the sheet was pulled up from the mini player: the finger drives its rise. */
+    rise: SheetRise? = null,
 ) {
     var fullscreen by remember { mutableStateOf(false) }
     DisposableEffect(fullscreen) {
@@ -515,7 +532,8 @@ fun NowPlayingScreen(
     // (a swipe already carries its own motion). While either runs the shell stays drawn beneath it, so
     // nothing pops in or out. Skipped where there is no touch (desktop keeps its video hole).
     val sheetMotion = platformUsesTouch && !desktopLayoutHole
-    val enter = remember { Animatable(if (sheetMotion) 1f else 0f) }
+    val driven = remember { rise?.dragging == true }
+    val enter = remember { Animatable(if (!sheetMotion) 0f else if (driven) 1f - rise!!.fraction else 1f) }
     var entering by remember { mutableStateOf(enter.value > 0f) }
     var closing by remember { mutableStateOf(false) }
     val motionScope = rememberCoroutineScope()
@@ -529,10 +547,30 @@ fun NowPlayingScreen(
         }
     }
     LaunchedEffect(Unit) {
+        // A sheet pulled up by hand is moved by the finger and settled by the release below.
+        if (driven) return@LaunchedEffect
         if (enter.value > 0f) {
             enter.animateTo(0f, MusicoMotion.SheetSpring)
         }
         entering = false
+    }
+    if (rise != null && driven) {
+        LaunchedEffect(rise) {
+            snapshotFlow { rise.fraction }.collect { if (rise.dragging) enter.snapTo((1f - it).coerceIn(0f, 1f)) }
+        }
+        val verdict = rise.verdict
+        LaunchedEffect(verdict) {
+            if (verdict == null) return@LaunchedEffect
+            if (verdict) {
+                enter.animateTo(0f, MusicoMotion.SheetSpring)
+                entering = false
+                rise.reset()
+            } else {
+                enter.animateTo(1f, MusicoMotion.SheetSpring)
+                rise.reset()
+                onClose()
+            }
+        }
     }
     val shell = @Composable {
         BoxWithConstraints {
@@ -550,21 +588,49 @@ fun NowPlayingScreen(
             }
         }
     }
+    // The song's own color: a soft gradient behind the whole player, following the artwork.
+    val tintQueue by coordinator.player.queue.collectAsStateWithLifecycle()
+    val artTint = rememberArtTint(tintQueue.currentItem?.displayThumbnailUrl)
+    val tintBottom = lerp(DesignColors.Surface, artTint, 0.22f)
+    val statusBarTop = WindowInsets.statusBars.getTop(LocalDensity.current).toFloat()
     SwipeDownDismissBox(
         onDismiss = onClose,
         modifier = Modifier
             .graphicsLayer { translationY = enter.value * size.height }
             .then(if (fullscreen) Modifier else Modifier.statusBarsPadding())
             .fillMaxSize(),
-        onPeek = { peek -> onPeek(if (entering || closing) 1f else peek) },
+        onPeek = { peek -> onPeek(if (entering || closing || rise?.dragging == true) 1f else peek) },
         enabled = platformUsesTouch && !desktopLayoutHole,
     ) {
         // No full-screen fill: the video hole is opaque (TextureView) and the chrome paints
         // Surface itself. A wrapping Surface under the picture is 1× overdraw on every pixel.
-        CompositionLocalProvider(LocalOpenChannel provides onOpenChannel, LocalOpenLogin provides onLogin) {
+        CompositionLocalProvider(
+            LocalOpenChannel provides onOpenChannel,
+            LocalOpenLogin provides onLogin,
+            LocalNowPlayingTint provides artTint,
+        ) {
             // A key press brings back auto-hidden video controls, so Tab can reach them again.
             Box(
-                Modifier.fillMaxSize().onPreviewKeyEvent { event ->
+                Modifier.fillMaxSize().then(
+                    if (fullscreen || desktopLayoutHole) {
+                        Modifier
+                    } else {
+                        // Painted up under the status bar too, so the tint runs to the top edge.
+                        Modifier.drawBehind {
+                            drawRect(
+                                brush = Brush.verticalGradient(
+                                    0f to artTint,
+                                    0.55f to lerp(artTint, tintBottom, 0.6f),
+                                    1f to tintBottom,
+                                    startY = -statusBarTop,
+                                    endY = size.height,
+                                ),
+                                topLeft = Offset(0f, -statusBarTop),
+                                size = Size(size.width, size.height + statusBarTop),
+                            )
+                        }
+                    },
+                ).onPreviewKeyEvent { event ->
                     if (event.type == KeyEventType.KeyDown && VideoOverlayNative.armed) VideoOverlayNative.show()
                     false
                 },
@@ -790,6 +856,21 @@ private fun PortraitNowPlaying(
     // Queue rows sit after the controls item and the sticky header in this list.
     val dragState = rememberReorderDragState(listState, indexOffset = 2) { from, to -> player.move(from, to) }
     val locateCurrent = rememberLocateCurrent(listState, queue.currentIndex, indexOffset = 2)
+
+    // YouTube videos get a second tab under the player: Up next | Comments. The comments are loaded the
+    // first time that tab opens, and start over for the next video.
+    val scope = rememberCoroutineScope()
+    val openChannel = LocalOpenChannel.current
+    val video = current as? PlayableItem.YtMedia
+    var showComments by remember { mutableStateOf(false) }
+    val commentsOpen = showComments && video != null
+    val commentsState = remember(video?.videoId) {
+        video?.let { VideoDetailsState(graph, scope, it.videoId, graph.logger) }
+    }
+    LaunchedEffect(commentsState, commentsOpen) {
+        if (commentsOpen) commentsState?.ensureLoaded()
+    }
+    if (commentsOpen && commentsState != null) CommentsEffects(commentsState, listState)
     // Opens on item 0 (video, title, seek bar, transport): the queue shares this list, so jumping to the
     // playing row would scroll the controls away.
 
@@ -848,12 +929,11 @@ private fun PortraitNowPlaying(
         QueueMoreSettle(queueMoreFocus, queue)
         LazyColumn(
             state = listState,
-            modifier = Modifier.weight(1f).background(DesignColors.Surface).itemList(),
+            modifier = Modifier.weight(1f).itemList(),
             overscrollEffect = null,
         ) {
             item {
                 Box(Modifier.fillMaxWidth()) {
-                if (audioOnly) AmbientArtBackdrop(current?.displayThumbnailUrl, seed = current?.displayTitle)
                 Column(Modifier.fillMaxWidth()) {
                     if (audioOnly) {
                         SquareAlbumArt(
@@ -863,6 +943,11 @@ private fun PortraitNowPlaying(
                             onPrevious = { player.skipPrev() },
                             modifier = Modifier.padding(top = 8.dp),
                             seed = current?.displayTitle,
+                            // The cover shrinks and fades as the queue scrolls over it.
+                            scrolled = {
+                                if (listState.firstVisibleItemIndex > 0) 1f
+                                else (listState.firstVisibleItemScrollOffset / 700f).coerceIn(0f, 1f)
+                            },
                         )
                     }
                     Column(
@@ -901,8 +986,10 @@ private fun PortraitNowPlaying(
                 // the header lifts off the scrolling queue with a shadow and an elevated fill.
                 val pinned = controlsOnVideo
                 val headerShadow by animateDpAsState(if (pinned) 4.dp else 0.dp)
+                // Pinned: an opaque, tinted fill so the queue scrolls under it; unpinned: clear, the page tint shows.
+                val pinnedTone = lerp(DesignColors.Surface, LocalNowPlayingTint.current.takeOrElse { DesignColors.Surface }, 0.30f)
                 val headerColor by animateColorAsState(
-                    if (pinned) DesignColors.SurfaceElevated else DesignColors.Surface,
+                    if (pinned) pinnedTone else pinnedTone.copy(alpha = 0f),
                 )
                 Column(
                     Modifier.fillMaxWidth().then(
@@ -910,16 +997,37 @@ private fun PortraitNowPlaying(
                         else Modifier,
                     ),
                 ) {
-                    QueueHeader(coordinator, queue.currentIndex, queue.displayTotal, queue.shuffle, queue.loopMode, locateCurrent)
+                    if (video != null) {
+                        PlayerPaneTabs(commentsSelected = commentsOpen, onSelect = { showComments = it })
+                    }
+                    if (!commentsOpen) {
+                        QueueHeader(coordinator, queue.currentIndex, queue.displayTotal, queue.shuffle, queue.loopMode, locateCurrent)
+                    }
                     HorizontalDivider(color = DesignColors.Divider)
                 }
             }
-            itemsIndexed(queue.items) { index, item ->
-                val current = index == queue.currentIndex
-                QueueRow(coordinator, index, item, current = current, dragState, modifier = queueMoreFocus.item(index))
+            if (commentsOpen && commentsState != null) {
+                inlineComments(commentsState, openChannel)
+            } else {
+                itemsIndexed(queue.items) { index, item ->
+                    val current = index == queue.currentIndex
+                    QueueRow(coordinator, index, item, current = current, dragState, modifier = queueMoreFocus.item(index))
+                }
+                queue.more?.let { more -> item { QueueMoreRow(player, more, queue.items.size, queueMoreFocus) } }
             }
-            queue.more?.let { more -> item { QueueMoreRow(player, more, queue.items.size, queueMoreFocus) } }
         }
+    }
+}
+
+/** The two panes under the player: the queue and, for a YouTube video, its comments. */
+@Composable
+private fun PlayerPaneTabs(commentsSelected: Boolean, onSelect: (comments: Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        FeedChip(stringResource(Res.string.up_next), selected = !commentsSelected) { onSelect(false) }
+        FeedChip(stringResource(Res.string.video_details_comments), selected = commentsSelected) { onSelect(true) }
     }
 }
 
@@ -1735,7 +1843,6 @@ private fun PlayerTopBar(coordinator: PlaybackCoordinator, sleepMs: Long?, onClo
     Row(
         // Paddings/gaps shave the ActionIcon hit-inset (8dp) so the glyphs keep the bar's metrics.
         Modifier.fillMaxWidth()
-            .background(DesignColors.Surface)
             .padding(horizontal = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(5.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -2604,7 +2711,16 @@ private fun QueueRowContent(
     val sub = listOfNotNull(item.displayDuration, item.displaySubtitle).joinToString(" · ")
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     val highlight by animateColorAsState(
-        if (current) DesignColors.Accent.copy(alpha = if (DesignColors.isDark) 0.16f else 0.10f) else Color.Transparent,
+        if (current) {
+            // On a tinted player the playing row is a soft lift of the ink; on a plain one, the accent wash.
+            if (LocalNowPlayingTint.current != Color.Unspecified) {
+                DesignColors.InkStrong.copy(alpha = if (DesignColors.isDark) 0.12f else 0.08f)
+            } else {
+                DesignColors.Accent.copy(alpha = if (DesignColors.isDark) 0.16f else 0.10f)
+            }
+        } else {
+            Color.Transparent
+        },
         MusicoMotion.move(),
         label = "queueRowHighlight",
     )
@@ -2704,7 +2820,8 @@ private fun PlayingBars(coordinator: PlaybackCoordinator) {
     val status by coordinator.player.status.collectAsStateWithLifecycle()
     val playing = status.showsPause()
     val periods = intArrayOf(520, 720, 610)
-    val levels = if (playing) {
+    // Reduced motion: the bars hold still instead of dancing.
+    val levels = if (playing && !MusicoMotion.reduced) {
         val transition = androidx.compose.animation.core.rememberInfiniteTransition(label = "playingBars")
         periods.map { period ->
             transition.animateFloat(

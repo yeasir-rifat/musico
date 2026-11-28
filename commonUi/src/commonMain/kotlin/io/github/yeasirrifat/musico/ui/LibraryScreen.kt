@@ -746,19 +746,21 @@ private fun FoldersTab(
                     ) {
                         item(span = { GridItemSpan(maxLineSpan) }) { Box(Modifier.bleedGridPadding()) { header() } }
                         items(sortedFolders, key = { "b${it.id}" }) { bucket ->
-                            LibraryGridCard(
-                                icon = Icons.Default.Folder,
-                                artUrl = null,
-                                title = bucket.displayName,
-                                subtitle = stringResource(Res.string.library_folder),
-                                dimmed = bucket.excluded || foldersInert,
-                                marked = isDownloadLocation(bucket),
-                                menu = if (foldersInert) {
-                                    null
-                                } else {
-                                    folderActions(bucket, onRemove, onExclude, onInclude, isDownloadLocation(bucket), onToggleDownloadLocation)
-                                },
-                            ) { openFolder(bucket) }
+                            Glide {
+                                LibraryGridCard(
+                                    icon = Icons.Default.Folder,
+                                    artUrl = null,
+                                    title = bucket.displayName,
+                                    subtitle = stringResource(Res.string.library_folder),
+                                    dimmed = bucket.excluded || foldersInert,
+                                    marked = isDownloadLocation(bucket),
+                                    menu = if (foldersInert) {
+                                        null
+                                    } else {
+                                        folderActions(bucket, onRemove, onExclude, onInclude, isDownloadLocation(bucket), onToggleDownloadLocation)
+                                    },
+                                ) { openFolder(bucket) }
+                            }
                         }
                         // Full-span rows break the flow onto a fresh line below the folders.
                         items(
@@ -766,7 +768,7 @@ private fun FoldersTab(
                             key = { sortedItems[it.first()].id },
                             span = { GridItemSpan(maxLineSpan) },
                         ) { group ->
-                            Row(Modifier.bleedGridPadding()) {
+                            Row(glide().bleedGridPadding()) {
                                 group.forEach { i ->
                                     Box(Modifier.weight(1f)) {
                                         SongRow(sortedItems[i], coordinator, songSelection) { coordinator.playLocal(sortedItems, i) }
@@ -780,15 +782,17 @@ private fun FoldersTab(
                     LazyColumn(Modifier.fillMaxSize().itemList(), state = folderListState, contentPadding = PaddingValues(bottom = LocalMiniPlayerInset.current)) {
                         item { header() }
                         items(sortedFolders, key = { "b${it.id}" }) { bucket ->
-                            FolderRow(
-                                bucket,
-                                folderActions(bucket, onRemove, onExclude, onInclude, isDownloadLocation(bucket), onToggleDownloadLocation),
-                                isDownloadLocation = isDownloadLocation(bucket),
-                                inert = foldersInert,
-                            ) { openFolder(bucket) }
+                            Glide {
+                                FolderRow(
+                                    bucket,
+                                    folderActions(bucket, onRemove, onExclude, onInclude, isDownloadLocation(bucket), onToggleDownloadLocation),
+                                    isDownloadLocation = isDownloadLocation(bucket),
+                                    inert = foldersInert,
+                                ) { openFolder(bucket) }
+                            }
                         }
                         itemsIndexed(sortedItems, key = { _, s -> s.id }) { index, song ->
-                            SongRow(song, coordinator, songSelection) { coordinator.playLocal(sortedItems, index) }
+                            Glide { SongRow(song, coordinator, songSelection) { coordinator.playLocal(sortedItems, index) } }
                         }
                     }
                 }
@@ -1365,7 +1369,7 @@ private fun PlaylistsTab(
                     item(span = { GridItemSpan(maxLineSpan) }) { Box(Modifier.bleedGridPadding()) { header() } }
                     if (open == null) {
                         items(entries, key = { it.id }) { entry ->
-                            PlaylistCard(entry, onOpen = { selected = it }, onRename = { renaming = it }, onDelete = { deleting = it })
+                            Glide { PlaylistCard(entry, onOpen = { selected = it }, onRename = { renaming = it }, onDelete = { deleting = it }) }
                         }
                         if (showEmptyHint) item("empty", span = { GridItemSpan(maxLineSpan) }) { NoPlaylistsHint(transfer) }
                     } else {
@@ -1375,7 +1379,7 @@ private fun PlaylistsTab(
                             key = { songs[it.first()].id },
                             span = { GridItemSpan(maxLineSpan) },
                         ) { group ->
-                            Row(Modifier.bleedGridPadding()) {
+                            Row(glide().bleedGridPadding()) {
                                 group.forEach { i -> Box(Modifier.weight(1f)) { SongRow(songs[i], coordinator, selection) { coordinator.playLocal(songs, i) } } }
                                 repeat(perRow - group.size) { Spacer(Modifier.weight(1f)) }
                             }
@@ -1387,12 +1391,12 @@ private fun PlaylistsTab(
                     item { header() }
                     if (open == null) {
                         items(entries, key = { it.id }) { entry ->
-                            PlaylistRow(entry, onOpen = { selected = it }, onRename = { renaming = it }, onDelete = { deleting = it })
+                            Glide { PlaylistRow(entry, onOpen = { selected = it }, onRename = { renaming = it }, onDelete = { deleting = it }) }
                         }
                         if (showEmptyHint) item("empty") { NoPlaylistsHint(transfer) }
                     } else {
                         itemsIndexed(songs, key = { _, s -> s.id }) { i, song ->
-                            SongRow(song, coordinator, selection) { coordinator.playLocal(songs, i) }
+                            Glide { SongRow(song, coordinator, selection) { coordinator.playLocal(songs, i) } }
                         }
                     }
                 }
@@ -1809,14 +1813,14 @@ internal fun SongList(
             ) {
                 if (header != null) item(span = { GridItemSpan(maxLineSpan) }) { header() }
                 items(songs.size, key = { songs[it].id }) { index ->
-                    SongRow(songs[index], coordinator, selection) { coordinator.playLocal(songs, index) }
+                    Glide { SongRow(songs[index], coordinator, selection) { coordinator.playLocal(songs, index) } }
                 }
             }
         } else {
             LazyColumn(Modifier.fillMaxSize().itemList(), state = listState, contentPadding = PaddingValues(bottom = LocalMiniPlayerInset.current)) {
                 if (header != null) item { header() }
                 itemsIndexed(songs, key = { _, s -> s.id }) { index, song ->
-                    SongRow(song, coordinator, selection) { coordinator.playLocal(songs, index) }
+                    Glide { SongRow(song, coordinator, selection) { coordinator.playLocal(songs, index) } }
                 }
             }
         }
@@ -2123,7 +2127,7 @@ private fun GroupedList(
             ) {
                 item(span = { GridItemSpan(maxLineSpan) }) { header() }
                 if (selected == null) {
-                    items(entries, key = { it.first }) { (name, members) -> GroupCard(icon, name, members) { group = name } }
+                    items(entries, key = { it.first }) { (name, members) -> Glide { GroupCard(icon, name, members) { group = name } } }
                 } else {
                     val perRow = librarySongColumns(layoutWidth)
                     items(
@@ -2131,7 +2135,7 @@ private fun GroupedList(
                         key = { groupSongs[it.first()].id },
                         span = { GridItemSpan(maxLineSpan) },
                     ) { g ->
-                        Row(Modifier.fillMaxWidth()) {
+                        Row(glide().fillMaxWidth()) {
                             g.forEach { i -> Box(Modifier.weight(1f)) { SongRow(groupSongs[i], coordinator) { coordinator.playLocal(groupSongs, i) } } }
                             repeat(perRow - g.size) { Spacer(Modifier.weight(1f)) }
                         }
@@ -2142,10 +2146,10 @@ private fun GroupedList(
             LazyColumn(Modifier.fillMaxSize().itemList(), state = listState, contentPadding = PaddingValues(bottom = LocalMiniPlayerInset.current)) {
                 item { header() }
                 if (selected == null) {
-                    items(entries, key = { it.first }) { (name, members) -> GroupRow(icon, name, members) { group = name } }
+                    items(entries, key = { it.first }) { (name, members) -> Glide { GroupRow(icon, name, members) { group = name } } }
                 } else {
                     itemsIndexed(groupSongs, key = { _, s -> s.id }) { i, song ->
-                        SongRow(song, coordinator) { coordinator.playLocal(groupSongs, i) }
+                        Glide { SongRow(song, coordinator) { coordinator.playLocal(groupSongs, i) } }
                     }
                 }
             }

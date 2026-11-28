@@ -51,6 +51,9 @@ internal actual fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit) {
 internal actual fun rememberTouchExplorationEnabled(): Boolean = false
 
 @Composable
+internal actual fun rememberReducedMotion(): Boolean = false
+
+@Composable
 internal actual fun SyncSystemBars(dark: Boolean) {
     // Desktop windows carry no app-tinted OS chrome.
 }
