@@ -21,6 +21,25 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.animation.Crossfade
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.Text
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import io.github.yeasirrifat.musico.ui.resources.cd_search
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Shuffle
@@ -103,20 +122,20 @@ fun YtMusicScreen(
     sessions: MutableMap<YtMusicTab, FeedSession>,
     localeEpoch: Int,
     scope: CoroutineScope,
+    tab: YtMusicTab,
+    onTab: (YtMusicTab) -> Unit,
     signedIn: Boolean = false,
     onLogin: () -> Unit = {},
     onOpen: ((YtFeedItem) -> Unit)? = null,
     onDeeplink: ((link: String, title: String?) -> Unit)? = null,
 ) {
-    val tabs = remember(graph) { YtMusicTab.entries.filter { !graph.guest || it != YtMusicTab.Library } }
-    var tab by rememberSaveable {
-        val saved = graph.settings.flow(AppSettings.lastYtMusicTab).value
-        mutableStateOf(tabs.firstOrNull { it.key == saved } ?: YtMusicTab.Home)
-    }
+    // Home and Library: the bottom bar's two pages (Search is its own layer). [tab] is hoisted to the shell,
+    // which owns the bar.
+    val tabs = remember(graph) { YtMusicTab.entries.filter { it == YtMusicTab.Home || (it == YtMusicTab.Library && !graph.guest) } }
     LaunchedEffect(tab) { graph.settings.put(AppSettings.lastYtMusicTab, tab.key) }
     DisposableEffect(tabs) {
         val remove = GlobalShortcutActions.pushTabHandler { i ->
-            tabs.getOrNull(i - 1)?.let { tab = it; true } ?: false
+            tabs.getOrNull(i - 1)?.let { onTab(it); true } ?: false
         }
         onDispose { remove() }
     }
@@ -125,15 +144,10 @@ fun YtMusicScreen(
     var tabDrag by remember { mutableFloatStateOf(0f) }
     val openDrawer = LocalOpenNavDrawer.current
     Column(Modifier.fillMaxSize()) {
-        // The tab row is pinned under the app bar and elevates with it (one continuous surface),
-        // exactly like Library's — the shell app bar drops its own bottom shadow for this section.
-        ElevatedBarColumn {
-            YtMusicTabRow(tabs, tab) { tab = it }
-        }
         SwipeTabSwitcher(
             tab,
             tabs,
-            onSelect = { tab = it },
+            onSelect = onTab,
             onDragProgress = { tabDrag = it },
             leadingEdgeReserve = NavDrawerEdgeReserve,
             onLeadingEdgeSwipe = openDrawer,
@@ -180,50 +194,6 @@ fun YtMusicScreen(
                 )
             }
         }
-    }
-}
-
-/**
- * The music tabs as YouTube Music's chip strip: a soft red-tinted wash fading into the ground, then
- * a scrolling row of chips. The selected chip inverts (white on dark, black on light) and the row
- * keeps it in view as swipes change the tab.
- */
-@Composable
-private fun YtMusicTabRow(tabs: List<YtMusicTab>, selected: YtMusicTab, onSelect: (YtMusicTab) -> Unit) {
-    val ground = DesignColors.Surface
-    val wash = lerp(ground, DesignColors.Accent, if (DesignColors.isDark) 0.16f else 0.07f)
-    val listState = rememberLazyListState()
-    val selectedIndex = tabs.indexOf(selected).coerceAtLeast(0)
-    LaunchedEffect(selectedIndex) { listState.animateScrollToItem((selectedIndex - 1).coerceAtLeast(0)) }
-    Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(wash, ground)))) {
-        LazyRow(
-            Modifier.fillMaxWidth(),
-            state = listState,
-            contentPadding = PaddingValues(horizontal = DesignSpacing.MarginCompact, vertical = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(DesignSpacing.Space8),
-        ) {
-            itemsIndexed(tabs, key = { _, t -> t.key }) { _, t ->
-                MusicChip(stringResource(t.label), t == selected) { onSelect(t) }
-            }
-        }
-    }
-}
-
-/** A music chip: translucent on the ground, inverted when selected, colors gliding between the two. */
-@Composable
-private fun MusicChip(label: String, selected: Boolean, onClick: () -> Unit) {
-    val glide = MusicoMotion.move<Color>(MusicoMotion.Quick)
-    val idle = if (DesignColors.isDark) Color(0x1FFFFFFF) else Color(0x0F000000)
-    val fill by animateColorAsState(if (selected) DesignColors.InkStrong else idle, glide, label = "musicChipFill")
-    val ink by animateColorAsState(if (selected) DesignColors.OnInk else DesignColors.Ink, glide, label = "musicChipInk")
-    val shape = RoundedCornerShape(8.dp)
-    ChipTapArea(onClick, selected = selected) { indication ->
-        Text(
-            label,
-            style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Medium, color = ink),
-            maxLines = 1,
-            modifier = Modifier.clip(shape).background(fill).then(indication).chipPadding(),
-        )
     }
 }
 
@@ -379,5 +349,106 @@ internal fun PlayPill(icon: ImageVector, label: String, filled: Boolean, modifie
             softWrap = false,
             style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Medium, color = content),
         )
+    }
+}
+
+
+/**
+ * YouTube Music's home header: the logo and "Music" wordmark, then the bell and the account photo. It sits
+ * bare over the shell's tinted top gradient (no bar surface of its own).
+ */
+@Composable
+internal fun YtMusicAppBar(
+    account: io.github.yeasirrifat.musico.dynamicengine.yt.YtAccountInfo?,
+    onBell: () -> Unit,
+    onProfile: () -> Unit,
+) {
+    AppBarRow {
+        Spacer(Modifier.width(4.dp))
+        Icon(YoutubeMusicBrandIcon, null, Modifier.size(32.dp), tint = Color.Unspecified)
+        Text(
+            "Music",
+            style = TextStyle(fontSize = 24.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1).sp, color = DesignColors.InkStrong),
+            maxLines = 1,
+            modifier = Modifier.weight(1f).semantics { heading() },
+        )
+        ActionIcon(Icons.Outlined.Notifications, null, tint = DesignColors.InkStrong, onClick = onBell)
+        Box(
+            Modifier.size(32.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onProfile),
+            contentAlignment = Alignment.Center,
+        ) {
+            val thumbs = account?.thumbs.orEmpty()
+            if (thumbs.isNotEmpty()) {
+                ThumbImage(thumbs, CircleShape) { ThumbPlaceholder(Icons.Outlined.Person, 16.dp) }
+            } else {
+                Box(Modifier.matchParentSize().background(DesignColors.Placeholder), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Outlined.Person, null, Modifier.size(18.dp), tint = DesignColors.InkMuted)
+                }
+            }
+        }
+        Spacer(Modifier.width(4.dp))
+    }
+}
+
+/** YouTube Music's bottom bar: Home · Search · Library, icon over label; the current page is filled and bold. */
+@Composable
+internal fun YtMusicBottomBar(
+    tab: YtMusicTab,
+    showLibrary: Boolean,
+    onHome: () -> Unit,
+    onSearch: () -> Unit,
+    onLibrary: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier.fillMaxWidth().background(DesignColors.Surface),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        BottomBarItem(Icons.Filled.Home, Icons.Outlined.Home, stringResource(Res.string.ytmusic_tab_home), tab == YtMusicTab.Home, onHome)
+        BottomBarItem(Icons.Outlined.Search, Icons.Outlined.Search, stringResource(Res.string.cd_search), false, onSearch)
+        if (showLibrary) {
+            BottomBarItem(Icons.Filled.Bookmark, Icons.Outlined.BookmarkBorder, stringResource(Res.string.ytmusic_tab_library), tab == YtMusicTab.Library, onLibrary)
+        }
+    }
+}
+
+@Composable
+private fun RowScope.BottomBarItem(
+    selectedIcon: ImageVector,
+    icon: ImageVector,
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    // Every size here is fixed, whatever is selected: the filled and outline glyphs, and the bold and regular
+    // label (different font files, so different line metrics), must not nudge the icon when the page changes.
+    val tint by animateColorAsState(if (selected) DesignColors.InkStrong else DesignColors.InkMuted, label = "navTint")
+    Column(
+        Modifier
+            .weight(1f)
+            .height(56.dp)
+            .clickable(role = Role.Tab, onClick = onClick)
+            .semantics { this.selected = selected },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Box(Modifier.size(28.dp)) {
+            Crossfade(selected, label = "navIcon") { on ->
+                Icon(if (on) selectedIcon else icon, null, Modifier.fillMaxSize(), tint = tint)
+            }
+        }
+        Box(Modifier.height(16.dp), contentAlignment = Alignment.Center) {
+            Text(
+                label,
+                style = TextStyle(
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                    lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                    color = tint,
+                ),
+                maxLines = 1,
+            )
+        }
     }
 }

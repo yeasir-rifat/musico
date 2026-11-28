@@ -221,8 +221,23 @@ internal fun ReplaceAppBar(enabled: Boolean, slot: AppBarSlot? = LocalAppBarSlot
 
 /** The app chrome's tone, shared by the app bars and the rail so they read as one layer. */
 @Composable
-internal fun chromeTone(elevated: Boolean): Color =
-    animateColorAsState(if (elevated) DesignColors.SurfaceElevated else DesignColors.Surface).value
+internal fun chromeTone(elevated: Boolean): Color {
+    val base = if (elevated) DesignColors.SurfaceElevated else DesignColors.Surface
+    // A section can tint its chrome (status-bar strip, app bar, tab row) with the playing art's color.
+    val accent = LocalChromeAccent.current
+    // Tinted at rest: transparent, so the shell's top gradient shows through; solid tint once the bar lifts.
+    val target = when {
+        accent == null -> base
+        elevated -> androidx.compose.ui.graphics.lerp(base, accent, ChromeAccentStrength)
+        else -> Color.Transparent
+    }
+    return animateColorAsState(target).value
+}
+
+/** The dynamic color the shell's chrome takes in sections that opt in (YouTube Music); null = the plain theme tone. */
+internal val LocalChromeAccent = compositionLocalOf<Color?> { null }
+
+private const val ChromeAccentStrength = 0.55f
 
 /** The painted elevation falloff, nearest the surface first. Approximates the 6dp blur of [ElevatedBarDialog]'s bars. */
 internal fun elevationShadowStops(alpha: Float): Array<Pair<Float, Color>> = arrayOf(
@@ -424,8 +439,8 @@ internal fun DesignAppBar(
             Spacer(Modifier.width(DesignSpacing.Space8))
         }
         if (titleIcon != null) {
+            // No extra Spacer: the row's own 8dp gap is the whole icon-to-title distance.
             Icon(titleIcon, null, Modifier.size(24.dp), tint = Color.Unspecified)
-            Spacer(Modifier.width(DesignSpacing.Space8))
         }
         AppBarTitle(title, fill = false, reserveWidthOf = titleReserveWidthOf)
         if (inlineContent != null) {

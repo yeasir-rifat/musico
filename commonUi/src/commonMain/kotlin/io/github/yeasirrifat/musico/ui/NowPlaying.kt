@@ -331,13 +331,19 @@ fun MiniPlayer(
         },
         modifier = modifier.fillMaxWidth(),
         commitFractionOfHeight = 1f / 3f,
-        restingShadow = true,
+        restingShadow = false,
         enabled = platformUsesTouch && !desktopLayoutHole,
     ) {
+        // A floating capsule: inset from the screen edges, fully rounded, with a hairline border and a soft shadow.
+        val capsule = RoundedCornerShape(percent = 50)
         Column(
             Modifier
                 .fillMaxWidth()
-                .background(miniTone),
+                .padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 8.dp)
+                .shadow(6.dp, capsule, clip = false)
+                .clip(capsule)
+                .background(miniTone)
+                .border(1.dp, DesignColors.InkStrong.copy(alpha = 0.10f), capsule),
         ) {
             Row(
                 modifier = Modifier
@@ -352,7 +358,7 @@ fun MiniPlayer(
                         enabled = platformUsesTouch && !desktopLayoutHole,
                     )
                     .clickable(onClick = onExpand)
-                    .padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+                    .padding(start = 10.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 // A square, rounded cover: the artwork is the hero of the bar. The shared video surface
@@ -362,7 +368,7 @@ fun MiniPlayer(
                     item,
                     surface,
                     onExpand,
-                    Modifier.size(MiniArtSize).clip(RoundedCornerShape(DesignCorners.ThumbSmall)),
+                    Modifier.size(MiniArtSize).clip(CircleShape),
                     coverOnly = true,
                 )
                 Column(Modifier.weight(1f).padding(start = 12.dp, end = 4.dp)) {
@@ -389,14 +395,13 @@ fun MiniPlayer(
                         )
                     }
                 }
-                // Play/pause is the primary control: a filled circle, the same language as the full player.
+                // Play/pause is the primary control: a bare, bold glyph on the capsule (no filled disc).
                 val playSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                 Box(
                     Modifier
-                        .size(40.dp)
+                        .size(44.dp)
                         .pressScale(playSource, 0.9f)
                         .clip(CircleShape)
-                        .background(DesignColors.InkStrong)
                         .clickable(
                             interactionSource = playSource,
                             indication = androidx.compose.foundation.LocalIndication.current,
@@ -411,8 +416,8 @@ fun MiniPlayer(
                         Icon(
                             if (pausing) Icons.Default.Pause else Icons.Default.PlayArrow,
                             null,
-                            Modifier.size(22.dp),
-                            tint = DesignColors.OnInk,
+                            Modifier.size(30.dp),
+                            tint = DesignColors.InkStrong,
                         )
                     }
                 }
@@ -420,11 +425,11 @@ fun MiniPlayer(
                     onClick = { coordinator.player.skipNext() },
                     modifier = Modifier.a11yActionLabel(stringResource(Res.string.cd_next)),
                 ) {
-                    Icon(Icons.Default.SkipNext, null, tint = DesignColors.InkMuted)
+                    Icon(Icons.Default.SkipNext, null, Modifier.size(28.dp), tint = DesignColors.InkStrong)
                 }
             }
             // A hairline progress rail along the bottom edge instead of a heavy bar on top.
-            MiniProgress(progress, Modifier.fillMaxWidth().height(2.dp))
+            MiniProgress(progress, Modifier.fillMaxWidth().padding(horizontal = 26.dp).height(2.dp))
         }
     }
 }
@@ -596,7 +601,19 @@ fun NowPlayingScreen(
     SwipeDownDismissBox(
         onDismiss = onClose,
         modifier = Modifier
-            .graphicsLayer { translationY = enter.value * size.height }
+            .graphicsLayer {
+                val e = enter.value
+                translationY = e * size.height
+                // The sheet is the mini capsule grown up: while it rises or sinks it is as narrow as the
+                // capsule (12dp in each side) with round top corners, and squares up to full screen as it settles.
+                if (e > 0f && !fullscreen) {
+                    scaleX = 1f - (24.dp.toPx() / size.width) * e
+                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f)
+                    val r = 32.dp.toPx() * e
+                    shape = RoundedCornerShape(topStart = r, topEnd = r, bottomEnd = 0f, bottomStart = 0f)
+                    clip = true
+                }
+            }
             .then(if (fullscreen) Modifier else Modifier.statusBarsPadding())
             .fillMaxSize(),
         onPeek = { peek -> onPeek(if (entering || closing || rise?.dragging == true) 1f else peek) },

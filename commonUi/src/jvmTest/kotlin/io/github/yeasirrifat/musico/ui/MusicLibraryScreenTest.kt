@@ -121,6 +121,8 @@ class MusicLibraryScreenTest {
                 val graph = AppGraph(settings = InMemorySettingsStore(), engines = engines, player = StubPlayer(), playerSurface = {})
                 val coordinator = PlaybackCoordinator(graph, scope)
                 setContent {
+                    // The Library page is picked from the shell's bottom bar now; the test opens it directly.
+                    val tab = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(YtMusicTab.Library) }
                     MusicoTheme {
                         YtMusicScreen(
                             graph,
@@ -128,11 +130,12 @@ class MusicLibraryScreenTest {
                             sessions = mutableMapOf(),
                             localeEpoch = 0,
                             scope = scope,
+                            tab = tab.value,
+                            onTab = { tab.value = it },
                             signedIn = true,
                         )
                     }
                 }
-                onNodeWithText("Library").performClick()
 
                 // The landing grid: playlist cards with their privacy/owner line and artist cards.
                 waitUntilAtLeastOneExists(hasText("Mock Text 102", substring = true), 20_000)

@@ -1,5 +1,6 @@
 package io.github.yeasirrifat.musico.ui
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
@@ -402,6 +403,8 @@ private fun AppRoot(
         val snackbarHostState = remember { SnackbarHostState() }
         // Snackbars sit above the mini player, which is drawn deep in the shell.
         var miniHeightPx by remember { mutableIntStateOf(0) }
+        // YouTube Music's bottom bar (Home · Search · Library) sits under the mini player; the content ends above both.
+        var ytNavHeightPx by remember { mutableIntStateOf(0) }
         val showSnackbar: (String) -> Unit = { message ->
             scope.launch {
                 snackbarHostState.currentSnackbarData?.dismiss()
@@ -474,6 +477,11 @@ private fun AppRoot(
         val discoverSessions = remember { mutableMapOf<String, FeedSession>() }
         // YT Music's per-tab feed cache — same lifetime/locale rules as Discover's above.
         val ytMusicSessions = remember { mutableMapOf<YtMusicTab, FeedSession>() }
+        // The YT Music page the bottom bar shows: Home or Library, resumed from the last visit.
+        val ytMusicTab = remember {
+            val saved = graph.settings.flow(AppSettings.lastYtMusicTab).value
+            androidx.compose.runtime.mutableStateOf(if (saved == YtMusicTab.Library.key && !graph.guest) YtMusicTab.Library else YtMusicTab.Home)
+        }
         // The content locale decides what every feed CONTAINS and the language of its
         // server-composed text — but it lives in the ENGINE, so the app only hears "it changed"
         // ([AppGraph.localeEpoch], bumped by the Settings pickers) and throws the cached pages
@@ -909,12 +917,35 @@ private fun AppRoot(
         // bar, the rail and the status-bar strip read it. (Content never touches them directly.)
         val scrollHost = remember { ScrollHost() }
         val appBarSlot = remember { AppBarSlot() }
+        // YouTube Music's top chrome (status-bar strip, app bar, tab row) takes the color of the playing art,
+        // like the mini player and the notification/status area above it, instead of staying black.
+        val chromeAccent = if (section == AppSection.YtMusic && layers.isEmpty()) {
+            val art = queue.currentItem?.displayThumbnailUrl
+            val tint = rememberArtTint(art)
+            // Nothing playing: a YouTube-red wash, so the top still carries a gradient rather than plain black.
+            if (art != null) tint else if (DesignColors.isDark) Color.hsv(0f, 0.75f, 0.34f) else Color.hsv(0f, 0.12f, 0.97f)
+        } else {
+            null
+        }
+        val chromeTop by animateColorAsState(
+            if (chromeAccent != null) androidx.compose.ui.graphics.lerp(DesignColors.Surface, chromeAccent, 0.85f) else DesignColors.Surface,
+            label = "chromeTop",
+        )
+        CompositionLocalProvider(LocalChromeAccent provides chromeAccent) {
         Box(
             Modifier.fillMaxSize()
                 .then(if (desktopLayoutHole) Modifier else Modifier.background(DesignColors.Surface))
                 // Every screen that shows the drawer's Menu button (nothing pushed) takes the edge swipe.
                 .drawerEdgeGestureExclusion(!usesRail && !drawer.isOpen && !nowPlayingOpen && layers.isEmpty()),
         ) {
+            // The tinted top fades down into the page, like YouTube's own header; the bars above are transparent over it.
+            if (chromeAccent != null && !desktopLayoutHole) {
+                Box(
+                    Modifier.fillMaxWidth().height(420.dp).background(
+                        androidx.compose.ui.graphics.Brush.verticalGradient(0f to chromeTop, 1f to DesignColors.Surface),
+                    ),
+                )
+            }
             // The strip under the status bar is chrome too: it lifts with the app bar and rail beneath it.
             if (!desktopLayoutHole) {
                 Box(
@@ -1107,8 +1138,14 @@ private fun AppRoot(
                                                     }
                                                 },
                                             ) {
-                                                DesignAppBar(
-                                                    // YouTube / YouTube Music show their brand icon + name; the active
+                                                if (section == AppSection.YtMusic) {
+                                                    YtMusicAppBar(
+                                                        account = account,
+                                                        onBell = {},
+                                                        onProfile = { if (!railWindow) scope.launch { drawer.open() } },
+                                                    )
+                                                } else DesignAppBar(
+                                                    // YouTube shows its brand icon + name; the active
                                                     // inner tab (Home, Music, ...) is already marked by the tab row.
                                                     title = stringResource(section.label),
                                                     titleIcon = if (section.hasBrandIcon) section.icon else null,
@@ -1274,6 +1311,8 @@ private fun AppRoot(
                                                     ytMusicSessions,
                                                     localeEpoch + loginEpoch,
                                                     scope,
+                                                    tab = ytMusicTab.value,
+                                                    onTab = { ytMusicTab.value = it },
                                                     signedIn = signedIn,
                                                     onLogin = openLogin,
                                                     onOpen = openItem,
@@ -1296,6 +1335,25 @@ private fun AppRoot(
                                     }
                                     }
                                 }
+                                // [visible] false (search / a detail page is open): the bar folds away and fades instead of
+                                // vanishing, so the mini player and the content glide down rather than jump.
+                                val musicBar: @Composable (Boolean) -> Unit = { visible ->
+                                    DisposableEffect(Unit) { onDispose { ytNavHeightPx = 0 } }
+                                    androidx.compose.animation.AnimatedVisibility(
+                                        visible = visible,
+                                        modifier = Modifier.onSizeChanged { ytNavHeightPx = it.height },
+                                        enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.expandVertically(),
+                                        exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.shrinkVertically(),
+                                    ) {
+                                        YtMusicBottomBar(
+                                            tab = ytMusicTab.value,
+                                            showLibrary = !graph.guest,
+                                            onHome = { ytMusicTab.value = YtMusicTab.Home },
+                                            onSearch = openMusicSearch,
+                                            onLibrary = { ytMusicTab.value = YtMusicTab.Library },
+                                        )
+                                    }
+                                }
                                 val mini: @Composable (Modifier) -> Unit = { mod ->
                                     DisposableEffect(Unit) { onDispose { miniHeightPx = 0 } }
                                     MiniPlayer(
@@ -1313,10 +1371,13 @@ private fun AppRoot(
                                                 .background(DesignColors.Surface),
                                         ) { CompositionLocalProvider(LocalNestedBack provides nestedBack) { screens() } }
                                         if (!railWindow) mini(Modifier.fillMaxWidth())
+                                        if (section == AppSection.YtMusic) musicBar(layers.isEmpty())
                                     }
                                 } else {
                                     val miniVisible = !railWindow && coordinator.player.queue.collectAsStateWithLifecycle().value.currentItem != null
-                                    val miniInset = if (miniVisible) with(LocalDensity.current) { miniHeightPx.toDp() } else 0.dp
+                                    val showMusicNav = section == AppSection.YtMusic
+                                    val navInset = if (showMusicNav) with(LocalDensity.current) { ytNavHeightPx.toDp() } else 0.dp
+                                    val miniInset = (if (miniVisible) with(LocalDensity.current) { miniHeightPx.toDp() } else 0.dp) + navInset
                                     // A screen reader takes a row painted over by the bar as visible, focusing it without
                                     // scrolling and skipping its ⋮; with one on, the content ends above the bar instead.
                                     val contentEndsAboveMini = rememberTouchExplorationEnabled()
@@ -1330,11 +1391,12 @@ private fun AppRoot(
                                                 LocalNestedBack provides nestedBack,
                                             ) { screens() }
                                         }
-                                        if (!railWindow) mini(
-                                            Modifier.align(Alignment.BottomCenter)
-                                                .fillMaxWidth()
-                                                .navigationBarsPadding(),
-                                        )
+                                        if (!railWindow || showMusicNav) {
+                                            Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding()) {
+                                                if (!railWindow) mini(Modifier.fillMaxWidth())
+                                                if (showMusicNav) musicBar(layers.isEmpty())
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -1403,12 +1465,13 @@ private fun AppRoot(
             }
             // Last, so messages land over everything — the shell, Now Playing — whichever screen is up.
             Box(Modifier.fillMaxSize()) {
-                val snackbarLift = if (nowPlayingOpen) 0.dp else with(LocalDensity.current) { miniHeightPx.toDp() }
+                val snackbarLift = if (nowPlayingOpen) 0.dp else with(LocalDensity.current) { (miniHeightPx + ytNavHeightPx).toDp() }
                 SnackbarHost(
                     snackbarHostState,
                     Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = snackbarLift),
                 ) { data -> SwipeableSnackbar(data) }
             }
+        }
         }
     }
 }
