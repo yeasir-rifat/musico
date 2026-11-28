@@ -23,15 +23,13 @@ import io.github.yeasirrifat.musico.ui.resources.hind_siliguri_light
 import io.github.yeasirrifat.musico.ui.resources.hind_siliguri_medium
 import io.github.yeasirrifat.musico.ui.resources.hind_siliguri_regular
 import io.github.yeasirrifat.musico.ui.resources.hind_siliguri_semibold
-import io.github.yeasirrifat.musico.ui.resources.roboto_black
-import io.github.yeasirrifat.musico.ui.resources.roboto_bold
-import io.github.yeasirrifat.musico.ui.resources.roboto_light
-import io.github.yeasirrifat.musico.ui.resources.roboto_medium
-import io.github.yeasirrifat.musico.ui.resources.roboto_regular
+import io.github.yeasirrifat.musico.ui.resources.lato_bold
+import io.github.yeasirrifat.musico.ui.resources.lato_light
+import io.github.yeasirrifat.musico.ui.resources.lato_regular
 import org.jetbrains.compose.resources.Font
 
 /**
- * The UI typefaces: [latin] (Roboto, Light → Black) for English, [bengali] (Hind Siliguri, Light → Bold)
+ * The UI typefaces: [latin] (Lato, Light → Bold) for English, [bengali] (Hind Siliguri, Light → Bold)
  * for Bengali script. The font files live in `composeResources/font/`.
  *
  * Compose never falls back from one app font family to another per glyph, so the two scripts are
@@ -46,12 +44,14 @@ val LocalMusicoFonts = compositionLocalOf<MusicoFonts?> { null }
 
 @Composable
 internal fun rememberMusicoFonts(): MusicoFonts {
-    val roboto = listOf(
-        Font(Res.font.roboto_light, FontWeight.Light),
-        Font(Res.font.roboto_regular, FontWeight.Normal),
-        Font(Res.font.roboto_medium, FontWeight.Medium),
-        Font(Res.font.roboto_bold, FontWeight.Bold),
-        Font(Res.font.roboto_black, FontWeight.Black),
+    // Lato has no Medium/Black file bundled here: Medium uses Regular, Black uses Bold. Drop real
+    // lato_medium.ttf / lato_black.ttf into composeResources/font and point these two at them.
+    val lato = listOf(
+        Font(Res.font.lato_light, FontWeight.Light),
+        Font(Res.font.lato_regular, FontWeight.Normal),
+        Font(Res.font.lato_regular, FontWeight.Medium),
+        Font(Res.font.lato_bold, FontWeight.Bold),
+        Font(Res.font.lato_bold, FontWeight.Black),
     )
     val hind = listOf(
         Font(Res.font.hind_siliguri_light, FontWeight.Light),
@@ -60,7 +60,7 @@ internal fun rememberMusicoFonts(): MusicoFonts {
         Font(Res.font.hind_siliguri_semibold, FontWeight.SemiBold),
         Font(Res.font.hind_siliguri_bold, FontWeight.Bold),
     )
-    return remember(roboto, hind) { MusicoFonts(latin = FontFamily(roboto), bengali = FontFamily(hind)) }
+    return remember(lato, hind) { MusicoFonts(latin = FontFamily(lato), bengali = FontFamily(hind)) }
 }
 
 /** [Typography] with [family] on every style. */
