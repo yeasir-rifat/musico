@@ -993,12 +993,14 @@ private fun AppRoot(
             if (chromeAccent != null && !desktopLayoutHole) {
                 // Flat chromeTop behind the status bar, app bar and tab row, then the fade into the page starts right
                 // under the lowest of them (clamped gradient: above startY it is chromeTop, below endY the page colour).
+                // DesignColors is @Composable: read it here, not inside the draw lambda.
+                val pageColor = DesignColors.Surface
                 Box(
                     Modifier.fillMaxSize().drawBehind {
                         val top = chromeExtent.bottom
                         drawRect(
                             androidx.compose.ui.graphics.Brush.verticalGradient(
-                                0f to chromeTop, 1f to DesignColors.Surface,
+                                0f to chromeTop, 1f to pageColor,
                                 startY = top, endY = top + 420.dp.toPx(),
                             ),
                         )
