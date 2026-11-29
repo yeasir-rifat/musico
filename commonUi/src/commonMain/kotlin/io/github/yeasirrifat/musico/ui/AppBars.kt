@@ -101,6 +101,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -244,7 +245,29 @@ internal fun chromeTone(elevated: Boolean): Color {
 /** The dynamic color the shell's chrome takes in sections that opt in (YouTube Music); null = the plain theme tone. */
 internal val LocalChromeAccent = compositionLocalOf<Color?> { null }
 
+/**
+ * The one flat colour the status-bar strip, the app bar and the tab row all paint when a section tints its chrome,
+ * so the three read as a single surface. Null = the plain theme tone ([chromeTone]).
+ */
+internal val LocalChromeColor = compositionLocalOf<Color?> { null }
+
+/**
+ * Where the chrome ends: every bar of the shell's top chrome (app bar, tab row) reports its bottom edge here, so the
+ * soft wash under the chrome starts exactly beneath the lowest bar and never shows a step against it.
+ */
+internal class ChromeExtent {
+    private val bottoms = mutableStateMapOf<Any, Float>()
+    val bottom: Float get() = bottoms.values.maxOrNull() ?: 0f
+    fun report(key: Any, bottomPx: Float) { if (bottoms[key] != bottomPx) bottoms[key] = bottomPx }
+    fun forget(key: Any) { bottoms.remove(key) }
+}
+
+internal val LocalChromeExtent = compositionLocalOf<ChromeExtent?> { null }
+
 private const val ChromeAccentStrength = 0.55f
+
+/** How much of the playing art's colour (or the soft default) the flat top chrome takes over the page colour. */
+internal const val ChromeWashStrength = 0.70f
 
 /** The painted elevation falloff, nearest the surface first. Approximates the 6dp blur of [ElevatedBarDialog]'s bars. */
 internal fun elevationShadowStops(alpha: Float): Array<Pair<Float, Color>> = arrayOf(
@@ -252,9 +275,6 @@ internal fun elevationShadowStops(alpha: Float): Array<Pair<Float, Color>> = arr
     0.4f to Color.Black.copy(alpha = 0.07f * alpha),
     1f to Color.Transparent,
 )
-
-/** How far the glass sheen reaches down from a bar's top edge. */
-private val BarSheenHeight = 40.dp
 
 /** An app-bar surface that lifts while the screen under it is scrolled: shadow + the elevated
  *  tone (elevated white ≠ white). Drawn above siblings so the shadow is never painted over.
@@ -272,14 +292,18 @@ internal fun ElevatedBarColumn(
     // swallowed in the Scaffold topBar slot. The stops approximate the 6dp elevation blur the
     // ElevatedBarDialog bars cast (soft peak, gaussian-ish falloff), so every lifted bar in the
     // app reads identically.
-    val shadowAlpha by animateFloatAsState(if (elevated && bottomShadow) 1f else 0f)
-    val tone = chromeTone(elevated)
-    // Real glass only once the screen has scrolled under the bar: at rest nothing sits behind it to blur.
-    val haze = LocalGlassHaze.current
-    val glass = LocalTopBarGlass.current && haze != null && elevated
+    // One flat colour (no liquid glass): the status-bar strip above and the tab row below share it exactly,
+    // and it casts no shadow, so nothing splits the chrome from the page that fades out of it.
+    val flat = LocalChromeColor.current
+    val shadowAlpha by animateFloatAsState(if (elevated && bottomShadow && flat == null) 1f else 0f)
+    val tone = flat ?: chromeTone(elevated)
+    val extent = LocalChromeExtent.current
+    val extentKey = remember { Any() }
+    DisposableEffect(extent) { onDispose { extent?.forget(extentKey) } }
     Column(
         modifier
             .zIndex(1f)
+            .onGloballyPositioned { extent?.report(extentKey, it.positionInRoot().y + it.size.height) }
             .drawBehind {
                 if (shadowAlpha > 0f) {
                     val reach = 12.dp.toPx()
@@ -294,20 +318,10 @@ internal fun ElevatedBarColumn(
                     )
                 }
             }
-            // Glass: a translucent tone, then a hairline along the bottom edge that fades in with the lift (and so
-            // never shows on a bar another surface continues below: that one has no shadow either).
-            .then(
-                if (glass) Modifier.glassBackdrop(haze, tone, GlassTier.Chrome) else Modifier.background(tone.scaleAlpha(BarGlassOpacity)),
-            )
-            // The same sheen the floating bars wear, falling from the top edge, so the bar reads as one glass family.
-            .glassSheen(BarSheenHeight)
-            .glassBottomEdge { shadowAlpha },
+            .background(tone),
         content = content,
     )
 }
-
-/** How opaque the app bar's tone stays under the glass finish: enough that nothing behind it reads through the title. */
-private const val BarGlassOpacity = 0.92f
 
 /**
  * The shared section tab row (design: a 2dp accent underline that slides AND stretches between tabs).
@@ -585,7 +599,7 @@ internal fun SearchInputBar(
             )
         }
         val pill = RoundedCornerShape(999.dp)
-        // While the field has focus the rim warms to the accent, so the pill reads as active.
+        // While the field has focus the rim turns white (dark ink on light themes), so the pill reads as active.
         var fieldFocused by remember { mutableStateOf(false) }
         val focusGlow by animateFloatAsState(if (fieldFocused) 0.65f else 0f, MusicoMotion.move(MusicoMotion.Quick), label = "searchPillFocus")
         val reveal = remember { Animatable(if (MusicoMotion.reduced) 1f else 0f) }
@@ -600,8 +614,7 @@ internal fun SearchInputBar(
                     alpha = reveal.value
                 }
                 .background(DesignColors.FieldPill.copy(alpha = SearchPillGlassOpacity))
-                .glassFinish(pill)
-                .border(1.dp, DesignColors.Accent.copy(alpha = focusGlow), pill)
+                .border(1.dp, DesignColors.InkStrong.copy(alpha = focusGlow), pill)
                 .onFocusChanged { fieldFocused = it.hasFocus }
                 // The trailing icon's own 8dp inset is the trailing padding while it shows.
                 .padding(start = 16.dp, end = if (value.text.isEmpty() && inlineMic == null) 16.dp else 0.dp),

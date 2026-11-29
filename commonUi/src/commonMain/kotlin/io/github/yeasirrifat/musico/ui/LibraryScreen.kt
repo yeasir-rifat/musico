@@ -421,7 +421,7 @@ fun LibraryScreen(graph: AppGraph, coordinator: PlaybackCoordinator) {
                     } else {
                         LibraryTabRow(tab, tabDrag, onSelect = selectTab)
                     }
-                    HorizontalDivider(color = DesignColors.Divider)
+                    if (LocalChromeColor.current == null) HorizontalDivider(color = DesignColors.Divider)
                 }
             }
             val tabsBody: @Composable BoxScope.() -> Unit = {

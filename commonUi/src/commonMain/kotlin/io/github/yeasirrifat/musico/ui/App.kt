@@ -92,6 +92,7 @@ import androidx.compose.ui.Modifier
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
@@ -945,20 +946,30 @@ private fun AppRoot(
             val tint by rememberArtTint(art)
             when {
                 art != null -> tint
-                DesignColors.isDark -> Color.hsv(0f, if (musicChrome) 0.75f else 0.62f, if (musicChrome) 0.34f else 0.26f)
-                else -> Color.hsv(0f, if (musicChrome) 0.12f else 0.09f, 0.97f)
+                // Nothing playing: one soft wash, the same in YouTube, YouTube Music and My Music.
+                DesignColors.isDark -> Color.hsv(0f, 0.42f, 0.30f)
+                else -> Color.hsv(0f, 0.09f, 0.97f)
             }
         } else {
             null
         }
+        val chromeExtent = remember { ChromeExtent() }
+        // The one flat colour of the status-bar strip, the app bar and the tab row. Sections tint it (chromeTop);
+        // pushed pages (search, details) take the plain page colour, so the strip, the bar and the page never differ.
+        // Desktop's native-surface layout keeps the old per-surface tones.
         val chromeTop by animateColorAsState(
             if (chromeAccent != null) {
-                androidx.compose.ui.graphics.lerp(DesignColors.Surface, chromeAccent, if (musicChrome) 0.85f else 0.62f)
+                androidx.compose.ui.graphics.lerp(DesignColors.Surface, chromeAccent, ChromeWashStrength)
             } else {
                 DesignColors.Surface
             },
             label = "chromeTop",
         )
+        val chromeFlat: Color? = when {
+            desktopLayoutHole -> null
+            chromeAccent != null -> chromeTop
+            else -> DesignColors.Surface
+        }
         // Menus, dialogs and sheets open in their own windows (Haze cannot see behind them): while one is open the
         // whole shell blurs and dims itself instead. Not on desktop's native-surface layout, whose hole must stay sharp.
         val overlayHost = remember { GlassOverlayHost() }
@@ -966,6 +977,8 @@ private fun AppRoot(
         val glassMotion = remember { GlassMotion() }
         CompositionLocalProvider(
             LocalChromeAccent provides chromeAccent,
+            LocalChromeColor provides chromeFlat,
+            LocalChromeExtent provides chromeExtent,
             LocalGlassOverlayHost provides (if (desktopLayoutHole) null else overlayHost),
             LocalGlassMotion provides (if (desktopLayoutHole) null else glassMotion),
         ) {
@@ -978,17 +991,25 @@ private fun AppRoot(
         ) {
             // The tinted top fades down into the page, like YouTube's own header; the bars above are transparent over it.
             if (chromeAccent != null && !desktopLayoutHole) {
+                // Flat chromeTop behind the status bar, app bar and tab row, then the fade into the page starts right
+                // under the lowest of them (clamped gradient: above startY it is chromeTop, below endY the page colour).
                 Box(
-                    Modifier.fillMaxWidth().height(420.dp).background(
-                        androidx.compose.ui.graphics.Brush.verticalGradient(0f to chromeTop, 1f to DesignColors.Surface),
-                    ),
+                    Modifier.fillMaxSize().drawBehind {
+                        val top = chromeExtent.bottom
+                        drawRect(
+                            androidx.compose.ui.graphics.Brush.verticalGradient(
+                                0f to chromeTop, 1f to DesignColors.Surface,
+                                startY = top, endY = top + 420.dp.toPx(),
+                            ),
+                        )
+                    },
                 )
             }
             // The strip under the status bar is chrome too: it lifts with the app bar and rail beneath it.
             if (!desktopLayoutHole) {
                 Box(
                     Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.safeDrawing)
-                        .background(chromeTone(scrollHost.scrolled).scaleAlpha(0.88f)),
+                        .background(chromeFlat ?: chromeTone(scrollHost.scrolled).scaleAlpha(0.88f)),
                 )
             }
             BoxWithConstraints(
@@ -1220,7 +1241,8 @@ private fun AppRoot(
                                             }
                                             if (section == AppSection.Discover && !wide) {
                                                 DiscoverTabRow(discoverTab, dragProgress = discoverDrag, tabs = discoverTabs) { discoverTab = it }
-                                                HorizontalDivider(color = DesignColors.Divider)
+                                                // No hairline under the tabs when the chrome is one flat colour: it would split the bar from the page.
+                                                if (chromeAccent == null) HorizontalDivider(color = DesignColors.Divider)
                                             }
                                         }
                                     }

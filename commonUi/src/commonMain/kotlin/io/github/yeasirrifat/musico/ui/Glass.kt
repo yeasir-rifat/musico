@@ -341,7 +341,7 @@ internal fun Modifier.glassEndEdge(): Modifier {
 internal const val GlassOverlayOpacity = 0.74f
 
 /** Blur applied to the shell behind an open overlay. Real blur needs Android 12+ (and desktop/iOS); older Androids only dim. */
-private const val OverlayBackdropBlurDp = 20f
+private const val OverlayBackdropBlurDp = 6f
 
 /** Counts the overlays that are open at the moment; the shell reads it to decide whether to blur and dim itself. */
 internal class GlassOverlayHost {
@@ -523,15 +523,17 @@ private val AmbientSecondary = Color(0xFF5B6CFF)
 internal fun AmbientGlassBackdrop(content: @Composable () -> Unit) {
     val haze = rememberHazeState()
     val accent = LocalChromeAccent.current ?: DesignColors.Accent
-    val ground = DesignColors.Surface
+    // Under the shell's flat chrome the page's ground is the shell's own wash (the chrome colour fading into the page),
+    // so this backdrop paints no ground of its own: a second ground would show as a step under the app bar.
+    val flatChrome = LocalChromeColor.current != null
     val strength = if (DesignColors.isDark) 0.34f else 0.24f
     Box(Modifier.fillMaxSize()) {
         Box(
-            Modifier.matchParentSize().hazeSource(haze).background(ground).drawBehind {
+            Modifier.matchParentSize().hazeSource(haze).then(if (flatChrome) Modifier else Modifier.background(DesignColors.Surface)).drawBehind {
                 val w = size.width
                 val h = size.height
                 drawRect(
-                    Brush.radialGradient(listOf(accent.copy(alpha = strength), Color.Transparent), center = Offset(w * 0.12f, h * 0.08f), radius = w * 0.95f),
+                    Brush.radialGradient(listOf(accent.copy(alpha = strength), Color.Transparent), center = Offset(w * 0.12f, h * 0.30f), radius = w * 0.85f),
                 )
                 drawRect(
                     Brush.radialGradient(

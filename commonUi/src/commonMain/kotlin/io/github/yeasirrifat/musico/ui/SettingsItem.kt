@@ -135,16 +135,15 @@ internal fun SettingsDivider(underIcon: Boolean) {
     )
 }
 
-/** The round, card-toned button the Settings bar carries at both ends. */
+/** The round-hit-area button the Settings bar carries at both ends: no fill, so it sits flat on the bar's one colour. */
 @Composable
 internal fun SettingsBarButton(icon: ImageVector, contentDescription: String, onClick: () -> Unit) {
     Box(
         Modifier
             .size(44.dp)
-            // Clip first so the ripple stays round; the press spring scales the glass with the button.
+            // Clip first so the ripple stays round.
             .clip(CircleShape)
-            .bounceClickable(role = Role.Button, pressedScale = 0.92f, onClick = onClick)
-            .glassSurface(CircleShape, DesignColors.SettingsCard, opacity = 0.92f),
+            .bounceClickable(role = Role.Button, pressedScale = 0.92f, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, contentDescription, Modifier.size(24.dp), tint = DesignColors.Ink)
