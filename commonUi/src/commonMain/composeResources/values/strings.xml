@@ -86,6 +86,7 @@
     <string name="discover_no_top_tracks">Play some videos and your most-listened tracks will show up here</string>
 
     <!-- YT Music -->
+    <string name="ytmusic_bar_title">Music</string>
     <string name="ytmusic_tab_home">Home</string>
     <string name="ytmusic_tab_explore">Explore</string>
     <string name="ytmusic_tab_new_releases">New releases</string>
@@ -94,7 +95,6 @@
     <string name="ytmusic_search_hint">Search songs, albums, artists</string>
     <string name="ytmusic_home_empty">No music to show right now — pull to refresh</string>
     <string name="ytmusic_explore_empty">Nothing to explore right now — pull to refresh</string>
-    <string name="ytmusic_search_empty">No results</string>
     <string name="ytmusic_library_empty">Your YouTube Music library is empty — save some playlists and albums</string>
 
     <!-- Trending Music chart sections (titles the engine synthesizes; keyed by header titleKey) -->
@@ -213,8 +213,6 @@
     <string name="sort_date_created">Date created</string>
     <string name="sort_type">Type</string>
     <string name="sort_track_number">Track number</string>
-    <string name="sort_duration">Duration</string>
-    <string name="sort_song_count">Song count</string>
     <string name="cd_sort">Sort</string>
     <string name="cd_sort_ascending">Sort order: ascending</string>
     <string name="cd_sort_descending">Sort order: descending</string>
@@ -237,7 +235,6 @@
     <string name="library_empty_folder">Empty folder</string>
     <string name="library_crumb_root">Library</string>
     <string name="library_folder">Folder</string>
-    <string name="library_no_playlists">No playlists yet</string>
     <string name="playlist_new">+  New playlist</string>
     <string name="playlist_create_title">New playlist</string>
     <string name="playlist_rename_title">Rename playlist</string>
@@ -307,7 +304,6 @@
 
     <!-- Settings -->
     <string name="settings_language">Language</string>
-    <string name="settings_content_language">Content language</string>
     <string name="settings_content_region">Content region</string>
     <string name="settings_content_locale_hint">What YouTube serves: search, charts and feed text.</string>
     <string name="settings_theme">Theme</string>
@@ -375,11 +371,7 @@
     <string name="cd_download">Download</string>
     <string name="cd_fullscreen">Full screen</string>
     <string name="cd_exit_fullscreen">Exit full screen</string>
-    <string name="cd_show_queue">Show queue</string>
-    <string name="cd_hide_queue">Hide queue</string>
     <string name="cd_minimize">Minimize</string>
-    <string name="cd_fit_video">Fit video</string>
-    <string name="cd_fill_video">Fill screen</string>
     <string name="cd_screen_rotation">Screen rotation</string>
     <string name="rotation_lock_landscape">Lock landscape</string>
     <string name="rotation_lock_portrait">Lock portrait</string>
@@ -396,11 +388,8 @@
     <string name="cd_sleep_timer">Sleep timer</string>
     <string name="cd_captions">Captions</string>
     <string name="cd_drag_to_reorder">Drag to reorder</string>
-    <string name="cd_send">Send</string>
-    <string name="cd_vote">Vote</string>
     <string name="cd_open_app">Open Musico</string>
     <string name="cd_stop_dismiss">Stop and dismiss</string>
-    <string name="mini_player_nothing_playing">Nothing playing</string>
     <string name="folder_picker_title">Choose a music folder</string>
     <string name="menu_remove_from_disk">Remove from disk</string>
     <string name="delete_from_disk_title">Delete file?</string>
@@ -501,13 +490,10 @@
     <string name="settings_stable_volume_hint">Evens out loud and quiet parts and plays every song at a similar loudness.</string>
     <string name="sponsor_block_included">SponsorBlock enabled for this video</string>
     <string name="sponsor_block_excluded">SponsorBlock disabled for this video</string>
-    <string name="settings_sound">Sound</string>
-    <string name="settings_sound_hint">Volume, speed, equalizer, and virtualizer</string>
     <string name="settings_speed_hint">Playback speed and pitch</string>
     <string name="settings_eq_hint">Ten-band equalizer, bass boost, virtualizer</string>
     <string name="settings_system_audio_fx">Use system sound effects</string>
     <string name="settings_system_audio_fx_hint">Let equalizer apps on your device shape the sound. Turns off the in-app equalizer.</string>
-    <string name="sound_title">Sound</string>
     <string name="sound_playback">Playback</string>
     <string name="sound_volume">Volume %1$d%</string>
     <string name="sound_speed">Speed</string>
@@ -591,7 +577,6 @@
     <string name="download_size_gb">%1$s GB</string>
     <string name="download_audio_language">Audio</string>
     <string name="download_default_track">Default</string>
-    <string name="download_no_subtitles">None available</string>
     <string name="dialog_ok_done">Done</string>
     <string name="download_captions_as_lyrics">%1$s · as lyrics</string>
     <string name="download_lyrics_note">This format keeps captions as lyrics, shown by players that read lyrics.</string>
@@ -693,7 +678,6 @@
     <string name="play_again_resume_at">Resume at %1$s</string>
     <string name="play_again_track_of">%1$d of %2$d</string>
     <string name="video_details">Video details and comments</string>
-    <string name="video_details_description">Description</string>
     <string name="video_details_comments">Comments</string>
     <string name="video_details_comments_off">Comments are turned off</string>
     <string name="video_details_no_comments">No comments yet</string>
@@ -820,7 +804,6 @@
     <string name="settings_caption_size">Size</string>
     <string name="caption_size_preview">Captions will look like this</string>
     <string name="settings_caption_style">Caption style</string>
-    <string name="settings_caption_style_hint">Size, color and background of video captions</string>
     <string name="caption_text_color">Text color</string>
     <string name="caption_background">Background</string>
     <string name="caption_background_opacity">Background opacity</string>

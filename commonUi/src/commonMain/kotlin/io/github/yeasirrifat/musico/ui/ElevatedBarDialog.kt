@@ -81,7 +81,8 @@ fun ElevatedBarDialog(
     // The title/button bars sit a step above the body. On dark, the full SurfaceElevated lift (0x12 →
     // 0x1F) reads too strongly against the near-black body, so use the gentler SurfaceDim step there
     // (the divider + scroll shadow still delineate the bars); light keeps the usual elevated grey.
-    val barColor = if (DesignColors.isDark) DesignColors.SurfaceDim else DesignColors.SurfaceElevated
+    // Glass: the bars are translucent over the sheen, so the dialog reads as one lit pane.
+    val barColor = (if (DesignColors.isDark) DesignColors.SurfaceDim else DesignColors.SurfaceElevated).copy(alpha = 0.78f)
     val wide = maxWidth > 560.dp
     // Dialog, not BasicAlertDialog: that one clamps its content to 560dp whatever the properties.
     val properties = if (wide) {
@@ -109,14 +110,15 @@ fun ElevatedBarDialog(
             var titleFocusable by remember { mutableStateOf(true) }
             LaunchedEffect(Unit) { titleFocus.requestFocus() }
             Surface(
-                shape = RoundedCornerShape(4.dp),
-                color = DesignColors.Surface,
+                shape = RoundedCornerShape(20.dp),
+                color = DesignColors.Surface.copy(alpha = 0.94f),
+                border = glassBorder(),
                 modifier = Modifier
                     .then(if (wide) Modifier.padding(horizontal = 24.dp) else Modifier)
                     .widthIn(min = 280.dp, max = maxWidth)
                     .then(if (keyboardNav) Modifier.onKeyEvent { arrowMovesFocus(it, focusManager) } else Modifier),
             ) {
-                Column {
+                Column(Modifier.glassSheen(160.dp)) {
                     val topShadow by animateDpAsState(if (canScrollBackward) 6.dp else 0.dp)
                     Column(Modifier.fillMaxWidth().zIndex(1f).shadow(topShadow).background(barColor)) {
                         Row(

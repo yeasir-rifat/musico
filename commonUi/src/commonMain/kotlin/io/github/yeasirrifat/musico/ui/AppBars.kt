@@ -13,6 +13,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.gestures.animateScrollBy
@@ -75,15 +76,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -110,6 +115,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.Velocity
@@ -247,6 +253,9 @@ internal fun elevationShadowStops(alpha: Float): Array<Pair<Float, Color>> = arr
     1f to Color.Transparent,
 )
 
+/** How far the glass sheen reaches down from a bar's top edge. */
+private val BarSheenHeight = 40.dp
+
 /** An app-bar surface that lifts while the screen under it is scrolled: shadow + the elevated
  *  tone (elevated white ≠ white). Drawn above siblings so the shadow is never painted over.
  *  [bottomShadow] = false keeps the tone but drops the shadow, for when another elevated surface
@@ -278,10 +287,18 @@ internal fun ElevatedBarColumn(bottomShadow: Boolean = true, content: @Composabl
                     )
                 }
             }
-            .background(tone),
+            // Glass: a translucent tone, then a hairline along the bottom edge that fades in with the lift (and so
+            // never shows on a bar another surface continues below: that one has no shadow either).
+            .background(tone.scaleAlpha(BarGlassOpacity))
+            // The same sheen the floating bars wear, falling from the top edge, so the bar reads as one glass family.
+            .glassSheen(BarSheenHeight)
+            .glassBottomEdge { shadowAlpha },
         content = content,
     )
 }
+
+/** How opaque the app bar's tone stays under the glass finish: enough that nothing behind it reads through the title. */
+private const val BarGlassOpacity = 0.92f
 
 /**
  * The shared section tab row (design: a 2dp accent underline that slides AND stretches between tabs).
@@ -455,6 +472,78 @@ internal fun DesignAppBar(
     }
 }
 
+/** What a top-level section's bar calls itself: its brand icon (drawn untinted, null for none) and its name. */
+internal data class BarBrand(val icon: ImageVector?, val name: String, val music: Boolean = false)
+
+/**
+ * The bar of the top-level sections. The menu button stays put; the brand (icon and name) and the trailing
+ * button fade into the next section's, so changing section never blinks the whole bar. YouTube Music keeps its
+ * own voice: a larger mark and name, and the account avatar ([profile]) where the others have search.
+ */
+@Composable
+internal fun SectionAppBar(
+    brand: BarBrand,
+    onMenu: (() -> Unit)?,
+    onSearch: (() -> Unit)?,
+    profile: @Composable () -> Unit,
+    inlineContent: (@Composable () -> Unit)? = null,
+) {
+    val menuTint by animateColorAsState(
+        if (brand.music) DesignColors.InkStrong else DesignColors.InkMuted,
+        MusicoMotion.move(MusicoMotion.Quick),
+        label = "barMenuTint",
+    )
+    AppBarRow {
+        if (onMenu != null) {
+            ActionIcon(Icons.Default.Menu, stringResource(Res.string.cd_menu), tint = menuTint, onClick = onMenu)
+        } else {
+            Spacer(Modifier.width(if (brand.music) 4.dp else DesignSpacing.Space8))
+        }
+        AnimatedContent(
+            targetState = brand,
+            transitionSpec = { MusicoMotion.paneSwap() },
+            contentAlignment = Alignment.CenterStart,
+            label = "barBrand",
+        ) { shown ->
+            // The leaving brand is still drawn for a moment; it must not be read out as a second heading.
+            Row(
+                Modifier.then(if (shown == brand) Modifier else Modifier.clearAndSetSemantics {}),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (shown.icon != null) {
+                    Icon(shown.icon, null, Modifier.size(if (shown.music) 32.dp else 24.dp), tint = Color.Unspecified)
+                }
+                Text(
+                    shown.name,
+                    style = if (shown.music) {
+                        TextStyle(fontSize = 24.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1).sp, color = DesignColors.InkStrong)
+                    } else {
+                        TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Bold, color = DesignColors.Ink)
+                    },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.semantics { heading() },
+                )
+            }
+        }
+        if (inlineContent != null) {
+            Box(Modifier.weight(1f).padding(start = 16.dp)) { inlineContent() }
+        } else {
+            Box(Modifier.weight(1f))
+        }
+        AnimatedContent(targetState = brand.music, transitionSpec = { MusicoMotion.paneSwap() }, label = "barTrailing") { music ->
+            Box(Modifier.then(if (music == brand.music) Modifier else Modifier.clearAndSetSemantics {})) {
+                if (music) {
+                    profile()
+                } else if (onSearch != null) {
+                    ActionIcon(Icons.Default.Search, stringResource(Res.string.cd_search), onClick = onSearch)
+                }
+            }
+        }
+    }
+}
+
 /** The search input bar: back · pill field (`.sfield`: 40dp gray pill, 15sp text, clear ✕ while
  *  non-empty, else the [onVoice] mic). [voiceFirst] (TV) moves the mic before the pill, focuses it
  *  instead of the field, and shows [voiceHint] under the row. [autoFocus] off for showcase hosting
@@ -486,12 +575,25 @@ internal fun SearchInputBar(
                 modifier = Modifier.focusRequester(focusRequester),
             )
         }
+        val pill = RoundedCornerShape(999.dp)
+        // While the field has focus the rim warms to the accent, so the pill reads as active.
+        var fieldFocused by remember { mutableStateOf(false) }
+        val focusGlow by animateFloatAsState(if (fieldFocused) 0.65f else 0f, MusicoMotion.move(MusicoMotion.Quick), label = "searchPillFocus")
+        val reveal = remember { Animatable(if (MusicoMotion.reduced) 1f else 0f) }
+        LaunchedEffect(Unit) { reveal.animateTo(1f, MusicoMotion.enter(MusicoMotion.Standard)) }
         Row(
             Modifier
                 .weight(1f)
                 .height(40.dp)
-                .clip(RoundedCornerShape(999.dp))
-                .background(DesignColors.FieldPill)
+                .graphicsLayer {
+                    shape = PillReveal(reveal.value)
+                    clip = true
+                    alpha = reveal.value
+                }
+                .background(DesignColors.FieldPill.copy(alpha = SearchPillGlassOpacity))
+                .glassFinish(pill)
+                .border(1.dp, DesignColors.Accent.copy(alpha = focusGlow), pill)
+                .onFocusChanged { fieldFocused = it.hasFocus }
                 // The trailing icon's own 8dp inset is the trailing padding while it shows.
                 .padding(start = 16.dp, end = if (value.text.isEmpty() && inlineMic == null) 16.dp else 0.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -552,6 +654,18 @@ internal fun SearchInputBar(
             delay(MusicoMotion.Standard.toLong())
             focusRequester.requestFocus()
         }
+    }
+}
+
+/** The search pill's fill opacity under its glass finish. */
+private const val SearchPillGlassOpacity = 0.90f
+
+/** The pill clipped to its last [progress] of width, measured from the end edge where the search icon sat. */
+private class PillReveal(private val progress: Float) : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        val shown = size.width * progress
+        val left = if (layoutDirection == LayoutDirection.Rtl) 0f else size.width - shown
+        return Outline.Rounded(RoundRect(left, 0f, left + shown, size.height, CornerRadius(minOf(size.height, shown) / 2f)))
     }
 }
 

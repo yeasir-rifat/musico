@@ -1,5 +1,6 @@
 package io.github.yeasirrifat.musico.ui
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -951,6 +952,9 @@ private fun CrumbText(label: String, last: Boolean, onClick: () -> Unit) {
     )
 }
 
+/** How far a Library list row sinks under a press: the feed rows' depth. */
+private const val LibraryRowPressScale = 0.98f
+
 @Composable
 private fun FolderRow(
     bucket: MediaStoreBucket,
@@ -963,7 +967,7 @@ private fun FolderRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(enabled = !bucket.excluded && !inert, onClick = onOpen)
+            .bounceClickable(enabled = !bucket.excluded && !inert, pressedScale = LibraryRowPressScale, onClick = onOpen)
             .padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.Top,
@@ -1441,7 +1445,7 @@ private fun PlaylistRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onOpen(entry.id to title) }
+            .bounceClickable(pressedScale = LibraryRowPressScale) { onOpen(entry.id to title) }
             .padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.Top,
@@ -1692,13 +1696,28 @@ private val OpenPlaylistSaver = listSaver<Pair<Long, String>?, Any>(
 /** The outlined chip from the mockup's quick-action row (`.qa .q`). */
 @Composable
 internal fun LibraryChip(label: String, selected: Boolean, icon: ImageVector? = null, onClick: () -> Unit) {
-    val content = if (selected) Color.White else DesignColors.Ink
+    // The fill and the label glide between selected and not (like the feed chips) instead of cutting.
+    val chipMotion = MusicoMotion.move<Color>(MusicoMotion.Quick)
+    val content by animateColorAsState(if (selected) Color.White else DesignColors.Ink, chipMotion, label = "libraryChipContent")
+    val fill by animateColorAsState(
+        if (selected) DesignColors.Accent else DesignColors.FieldPill.copy(alpha = 0.90f),
+        chipMotion,
+        label = "libraryChipFill",
+    )
     ChipTapArea(onClick, selected = selected) { indication ->
         Row(
             Modifier
                 .clip(RoundedCornerShape(999.dp))
-                .background(if (selected) DesignColors.Accent else Color.Transparent)
-                .border(1.dp, if (selected) DesignColors.Accent else DesignColors.OutlineSoft, RoundedCornerShape(999.dp))
+                .background(fill)
+                // Glass on an unselected chip only: a white sheen over the accent fill would lower the white label's
+                // contrast (red is already near 4:1), so the selected chip stays solid with its accent border.
+                .then(
+                    if (selected) {
+                        Modifier.border(1.dp, DesignColors.Accent, RoundedCornerShape(999.dp))
+                    } else {
+                        Modifier.glassFinish(RoundedCornerShape(999.dp))
+                    },
+                )
                 .then(indication)
                 .chipPadding(leadingIcon = icon != null),
             horizontalArrangement = Arrangement.spacedBy(DesignSpacing.Space4),
@@ -1733,7 +1752,8 @@ private fun ScanPill(scan: ScanAction, controller: ScanController, label: String
             style = TextStyle(fontSize = ChipTextSize, fontWeight = FontWeight.Medium, color = DesignColors.Ink),
             modifier = Modifier
                 .clip(RoundedCornerShape(999.dp))
-                .border(1.dp, DesignColors.OutlineSoft, RoundedCornerShape(999.dp))
+                .background(DesignColors.FieldPill.copy(alpha = 0.90f))
+                .glassFinish(RoundedCornerShape(999.dp))
                 .then(indication)
                 .chipPadding(),
         )
@@ -1839,7 +1859,7 @@ internal fun SongRow(
     val selecting = selection?.active == true
     val selected = selection != null && song.id in selection.selected
     val gesture = if (selection == null) {
-        Modifier.clickable(onClick = onPlay)
+        Modifier.bounceClickable(pressedScale = LibraryRowPressScale, onClick = onPlay)
     } else {
         val shape = RoundedCornerShape(SongRowCorner)
         // Inset so the fill and the focus ring sit inside the list's edges; [contentPadding] keeps the content in place.
@@ -2163,7 +2183,7 @@ private fun GroupRow(icon: ImageVector, name: String, members: List<MediaStoreIt
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onOpen)
+            .bounceClickable(pressedScale = LibraryRowPressScale, onClick = onOpen)
             .padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.Top,

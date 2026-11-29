@@ -5,11 +5,14 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -59,13 +62,11 @@ import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
 import androidx.compose.material.icons.automirrored.outlined.QueueMusic
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ClosedCaption
-import androidx.compose.material.icons.filled.CropFree
 import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.FastRewind
-import androidx.compose.material.icons.filled.FitScreen
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.FullscreenExit
 import androidx.compose.material.icons.filled.GpsFixed
@@ -126,12 +127,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -139,7 +142,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.takeOrElse
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -166,6 +169,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import dev.chrisbanes.haze.HazeState
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -201,8 +205,6 @@ import io.github.yeasirrifat.musico.ui.resources.cd_captions
 import io.github.yeasirrifat.musico.ui.resources.cd_close
 import io.github.yeasirrifat.musico.ui.resources.cd_download
 import io.github.yeasirrifat.musico.ui.resources.cd_exit_fullscreen
-import io.github.yeasirrifat.musico.ui.resources.cd_fill_video
-import io.github.yeasirrifat.musico.ui.resources.cd_fit_video
 import io.github.yeasirrifat.musico.ui.resources.cd_forward10
 import io.github.yeasirrifat.musico.ui.resources.cd_fullscreen
 import io.github.yeasirrifat.musico.ui.resources.cd_more
@@ -318,13 +320,17 @@ fun MiniPlayer(
     modifier: Modifier = Modifier,
     /** When given, dragging the bar up pulls the full player up under the finger. */
     rise: SheetRise? = null,
+    /** The blur source behind the bar: given, the capsule really blurs the content scrolling under it. */
+    haze: HazeState? = null,
 ) {
     val status by coordinator.player.status.collectAsStateWithLifecycle()
     val progress by coordinator.player.progress.collectAsStateWithLifecycle()
     val queue by coordinator.player.queue.collectAsStateWithLifecycle()
     val item = queue.currentItem ?: return
     // Same color as the full player's top, so the mini bar and the sheet that rises from it match.
-    val miniTone = lerp(DesignColors.SurfaceDim, rememberArtTint(item.displayThumbnailUrl), 0.45f)
+    val miniDim = DesignColors.SurfaceDim
+    val miniTint = rememberArtTint(item.displayThumbnailUrl)
+    val miniTone: () -> Color = { lerp(miniDim, miniTint.value, 0.45f) }
 
     SwipeDownDismissBox(
         onDismiss = {
@@ -338,14 +344,17 @@ fun MiniPlayer(
     ) {
         // A floating capsule: inset from the screen edges, fully rounded, with a hairline border and a soft shadow.
         val capsule = RoundedCornerShape(percent = 50)
+        val haptics = rememberMusicoHaptics()
+        val capsuleSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+        val skipNudge = rememberNudge(direction = 1f)
         Column(
             Modifier
                 .fillMaxWidth()
+                // The whole capsule sinks a hair while it is pressed, then springs back: it reads as one object.
+                .pressScale(capsuleSource, 0.985f)
                 .padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 8.dp)
                 .shadow(6.dp, capsule, clip = false)
-                .clip(capsule)
-                .background(miniTone)
-                .border(1.dp, DesignColors.InkStrong.copy(alpha = 0.10f), capsule),
+                .liquidGlass(capsule, miniTone, opacity = 0.84f, haze = haze),
         ) {
             Row(
                 modifier = Modifier
@@ -359,11 +368,15 @@ fun MiniPlayer(
                         onPrevious = { coordinator.player.skipPrev() },
                         enabled = platformUsesTouch && !desktopLayoutHole,
                     )
-                    .clickable(onClick = onExpand)
+                    .clickable(
+                        interactionSource = capsuleSource,
+                        indication = androidx.compose.foundation.LocalIndication.current,
+                        onClick = onExpand,
+                    )
                     .padding(start = 10.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                // A square, rounded cover: the artwork is the hero of the bar. The shared video surface
+                // A round cover: the artwork is the hero of the bar. The shared video surface
                 // stays mounted under it (coverOnly) so playback keeps going.
                 MiniArtTile(
                     coordinator,
@@ -408,7 +421,10 @@ fun MiniPlayer(
                             interactionSource = playSource,
                             indication = androidx.compose.foundation.LocalIndication.current,
                             role = Role.Button,
-                        ) { coordinator.player.togglePlay() }
+                        ) {
+                            haptics.tick()
+                            coordinator.player.togglePlay()
+                        }
                         .a11yActionLabel(
                             stringResource(if (status.showsPause()) Res.string.cd_pause else Res.string.cd_play),
                         ),
@@ -424,8 +440,11 @@ fun MiniPlayer(
                     }
                 }
                 IconButton(
-                    onClick = { coordinator.player.skipNext() },
-                    modifier = Modifier.a11yActionLabel(stringResource(Res.string.cd_next)),
+                    onClick = {
+                        skipNudge.fire()
+                        coordinator.player.skipNext()
+                    },
+                    modifier = Modifier.nudge(skipNudge).a11yActionLabel(stringResource(Res.string.cd_next)),
                 ) {
                     Icon(Icons.Default.SkipNext, null, Modifier.size(28.dp), tint = DesignColors.InkStrong)
                 }
@@ -510,10 +529,8 @@ fun NowPlayingScreen(
     var fullscreen by remember { mutableStateOf(false) }
     DisposableEffect(fullscreen) {
         graph.pip.videoFullscreen.value = fullscreen
-        if (!fullscreen) graph.videoFillScreen.value = false
         onDispose {
             graph.pip.videoFullscreen.value = false
-            graph.videoFillScreen.value = false
         }
     }
     val status by coordinator.player.status.collectAsStateWithLifecycle()
@@ -598,8 +615,7 @@ fun NowPlayingScreen(
     // The song's own color: a soft gradient behind the whole player, following the artwork.
     val tintQueue by coordinator.player.queue.collectAsStateWithLifecycle()
     val artTint = rememberArtTint(tintQueue.currentItem?.displayThumbnailUrl)
-    val tintBottom = lerp(DesignColors.Surface, artTint, 0.22f)
-    val statusBarTop = WindowInsets.statusBars.getTop(LocalDensity.current).toFloat()
+    val tintSurface = DesignColors.Surface
     SwipeDownDismissBox(
         onDismiss = onClose,
         modifier = Modifier
@@ -638,10 +654,12 @@ fun NowPlayingScreen(
                         // The box spans the status bar too (its padding is applied after this paint), so the
                         // tint runs to the top edge and the pulled-down sheet's rounded corners sit at the real top.
                         Modifier.drawBehind {
+                            val top = artTint.value
+                            val tintBottom = lerp(tintSurface, top, 0.22f)
                             drawRect(
                                 brush = Brush.verticalGradient(
-                                    0f to artTint,
-                                    0.55f to lerp(artTint, tintBottom, 0.6f),
+                                    0f to top,
+                                    0.55f to lerp(top, tintBottom, 0.6f),
                                     1f to tintBottom,
                                     startY = 0f,
                                     endY = size.height,
@@ -752,13 +770,20 @@ private fun ArtistLine(current: PlayableItem?, status: PlaybackStatus, style: Te
     val video = current as? PlayableItem.YtMedia
     val url = video?.channelUrl ?: currentDetails(video, status)?.channelUrl
     val openChannel = LocalOpenChannel.current
-    Text(
-        text,
-        style = style,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
+    // The artist fades to the next one a beat after the title has slid in, instead of changing under it.
+    AnimatedContent(
+        targetState = text,
+        transitionSpec = { fadeIn(MusicoMotion.enter(MusicoMotion.Standard)) togetherWith fadeOut(MusicoMotion.exit(MusicoMotion.Instant)) },
         modifier = modifier.then(if (url != null) Modifier.clickable { openChannel(url, text) } else Modifier),
-    )
+        label = "artistLine",
+    ) { shown ->
+        Text(
+            shown,
+            style = style,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
 }
 
 /** The video alone, edge to edge, with the auto-hiding overlay; its full-screen button exits. */
@@ -775,7 +800,6 @@ private fun FullscreenVideo(graph: AppGraph, coordinator: PlaybackCoordinator, o
     SyncImmersiveSystemBars(immersive = true)
     val rotation by graph.videoRotation
     SyncSensorRotation(rotation)
-    val fillScreen by graph.videoFillScreen
     var controlsStrip by remember { mutableStateOf<Dp?>(null) }
     // Out here: the overlay leaves composition while hidden, and a reload on every show pops the button in late.
     val sponsorBlock = rememberSponsorBlockState(coordinator)
@@ -787,7 +811,7 @@ private fun FullscreenVideo(graph: AppGraph, coordinator: PlaybackCoordinator, o
         val ratio = status.videoSize?.aspectRatio?.takeIf { it > 0f } ?: (16f / 9f)
         val screenRatio = if (maxHeight > 0.dp) maxWidth / maxHeight else ratio
         // Desktop paints the picture in a native underlay a graphics layer cannot scale.
-        val fillZoom = if (fillScreen || desktopLayoutHole || !platformUsesTouch) {
+        val fillZoom = if (desktopLayoutHole || !platformUsesTouch) {
             1f
         } else {
             maxOf(ratio / screenRatio, screenRatio / ratio).coerceIn(1f, 4f)
@@ -801,7 +825,7 @@ private fun FullscreenVideo(graph: AppGraph, coordinator: PlaybackCoordinator, o
                 scaleX = zoom.value
                 scaleY = zoom.value
             },
-            fill = fillScreen,
+            fill = false,
             settings = graph.settings,
         )
         VideoOverlayHost(Modifier.fillMaxSize()) {
@@ -821,8 +845,6 @@ private fun FullscreenVideo(graph: AppGraph, coordinator: PlaybackCoordinator, o
                 FullscreenVideoControls(
                     coordinator, status, progress, current,
                     sponsorBlock = sponsorBlock,
-                    fillScreen = fillScreen,
-                    onToggleFill = { graph.videoFillScreen.value = !graph.videoFillScreen.value },
                     rotation = rotation,
                     onSelectRotation = if (rotationLockSupported) {
                         { graph.videoRotation.value = it }
@@ -834,7 +856,7 @@ private fun FullscreenVideo(graph: AppGraph, coordinator: PlaybackCoordinator, o
                 )
             }
             status.error?.let { PlaybackErrorText(graph, it, VideoOverlayNative.showing, controlsStrip) }
-            PlayerCaptionOverlay(graph, graph.player, VideoOverlayNative.showing, fill = fillScreen, controlsStrip = controlsStrip)
+            PlayerCaptionOverlay(graph, graph.player, VideoOverlayNative.showing, fill = false, controlsStrip = controlsStrip)
         }
     }
 }
@@ -863,6 +885,19 @@ private fun PortraitNowPlaying(
     val controlsOnVideo by remember {
         derivedStateOf { inlineControlsOffscreen(listState) }
     }
+    // Once the queue has scrolled over the cover, the whole list area becomes ONE sheet: a single tinted
+    // surface (pinned header and rows alike) with round top corners, so the header never reads as a
+    // separate box. The sheet fades in with the pin instead of cutting.
+    val sheetSurface = DesignColors.Surface
+    val sheetTint = LocalNowPlayingTint.current
+    val sheetTone: () -> Color = { lerp(sheetSurface, sheetTint?.value ?: sheetSurface, QueueSheetTint) }
+    val sheetRim = DesignColors.InkStrong.copy(alpha = if (DesignColors.isDark) 0.14f else 0.07f)
+    val sheetSheen = Color.White.copy(alpha = if (DesignColors.isDark) 0.08f else 0.35f)
+    val sheetOn = animateFloatAsState(
+        if (controlsOnVideo) 1f else 0f,
+        MusicoMotion.move(MusicoMotion.Quick),
+        label = "queueSheet",
+    )
     // Do not onDispose armed=false here: Compose disposes Portrait after Landscape
     // has set armed=true, which left clicks ignored (poke requires armed).
     LaunchedEffect(listState, audioOnly) {
@@ -902,10 +937,18 @@ private fun PortraitNowPlaying(
         // YouTube Music's queue sheet: once the queue has scrolled over the cover, the top bar gives way to a
         // compact now-playing row (cover, title, artist, prev / play / next). Tapping the row brings the
         // full player back.
-        if (audioOnly && controlsOnVideo) {
-            QueueMiniHeader(coordinator, status, current) { scope.launch { listState.animateScrollToItem(0) } }
-        } else {
-            PlayerTopBar(coordinator, sleepMs, onClose)
+        AnimatedContent(
+            targetState = audioOnly && controlsOnVideo,
+            // The two bars differ in height: the size glides while they cross-fade, so the list under them
+            // eases into its new place instead of jumping.
+            transitionSpec = { fadeIn(tween(MusicoMotion.Quick)) togetherWith fadeOut(tween(MusicoMotion.Instant)) },
+            label = "playerTopBar",
+        ) { mini ->
+            if (mini) {
+                QueueMiniHeader(coordinator, status, current) { scope.launch { listState.animateScrollToItem(0) } }
+            } else {
+                PlayerTopBar(coordinator, sleepMs, onClose)
+            }
         }
 
         // Video surface — the shell's shared container; each engine shows/hides its own picture.
@@ -954,9 +997,10 @@ private fun PortraitNowPlaying(
 
         val queueMoreFocus = remember { LoadMoreFocus() }
         QueueMoreSettle(queueMoreFocus, queue)
+        val rowKeys = remember(queue.items) { queueRowKeys(queue.items) }
         LazyColumn(
             state = listState,
-            modifier = Modifier.weight(1f).itemList(),
+            modifier = Modifier.weight(1f).queueSheet(sheetTone, sheetRim, sheetSheen) { sheetOn.value }.itemList(),
             overscrollEffect = null,
         ) {
             item {
@@ -1009,29 +1053,19 @@ private fun PortraitNowPlaying(
                 }
             }
             stickyHeader {
-                // Pinned (= item 0 scrolled away, the same condition that overlays the controls):
-                // the header lifts off the scrolling queue with a shadow and an elevated fill.
+                // Pinned (= item 0 scrolled away, the same condition that overlays the controls): the header
+                // takes the sheet's own tone (the list behind it paints the same one), so it is the top of the
+                // sheet rather than a box on it. Unpinned it is clear and the page tint shows.
                 val pinned = controlsOnVideo
-                val headerShadow by animateDpAsState(if (pinned) 4.dp else 0.dp)
-                // Pinned: an opaque, tinted fill so the queue scrolls under it; unpinned: clear, the page tint shows.
-                val pinnedTone = lerp(DesignColors.Surface, LocalNowPlayingTint.current.takeOrElse { DesignColors.Surface }, 0.30f)
-                val headerColor by animateColorAsState(
-                    if (pinned) pinnedTone else pinnedTone.copy(alpha = 0f),
-                )
-                val sheetShape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
                 Column(
-                    Modifier.fillMaxWidth().then(
-                        if (pinned) Modifier.shadow(headerShadow, sheetShape).clip(sheetShape).background(headerColor)
-                        else Modifier,
-                    ),
+                    Modifier.fillMaxWidth().drawBehind { drawRect(sheetTone(), alpha = sheetOn.value) },
                 ) {
-                    if (pinned && audioOnly) {
-                        Box(
-                            Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp)
-                                .size(width = 36.dp, height = 4.dp)
-                                .clip(RoundedCornerShape(2.dp))
-                                .background(DesignColors.InkFaint),
-                        )
+                    AnimatedVisibility(
+                        visible = pinned && audioOnly,
+                        enter = fadeIn(tween(MusicoMotion.Quick)) + expandVertically(tween(MusicoMotion.Quick)),
+                        exit = fadeOut(tween(MusicoMotion.Instant)) + shrinkVertically(tween(MusicoMotion.Quick)),
+                    ) {
+                        QueueSheetHandle()
                     }
                     if (video != null) {
                         PlayerPaneTabs(commentsSelected = commentsOpen, onSelect = { showComments = it })
@@ -1039,15 +1073,23 @@ private fun PortraitNowPlaying(
                     if (!commentsOpen) {
                         QueueHeader(coordinator, queue.currentIndex, queue.displayTotal, queue.shuffle, queue.loopMode, locateCurrent)
                     }
-                    HorizontalDivider(color = DesignColors.Divider)
+                    HorizontalDivider(color = DesignColors.InkStrong.copy(alpha = 0.06f))
                 }
             }
             if (commentsOpen && commentsState != null) {
                 inlineComments(commentsState, openChannel)
             } else {
-                itemsIndexed(queue.items) { index, item ->
+                itemsIndexed(queue.items, key = { index, _ -> rowKeys[index] }) { index, item ->
                     val current = index == queue.currentIndex
-                    QueueRow(coordinator, index, item, current = current, dragState, modifier = queueMoreFocus.item(index))
+                    QueueRow(
+                        coordinator,
+                        index,
+                        item,
+                        current = current,
+                        dragState,
+                        modifier = queueMoreFocus.item(index),
+                        itemModifier = glide(placement = dragState.draggingIndex != index),
+                    )
                 }
                 queue.more?.let { more -> item { QueueMoreRow(player, more, queue.items.size, queueMoreFocus) } }
             }
@@ -1055,7 +1097,63 @@ private fun PortraitNowPlaying(
     }
 }
 
-/** The compact now-playing row that replaces the player's top bar while the queue is scrolled over the cover. */
+/** The sheet's top corner radius and how much of the song's tint it carries (the page gradient's bottom
+ *  stop uses the same strength, so the sheet reads as the page's own lower half lifted up). */
+private val QueueSheetCorner = 28.dp
+private const val QueueSheetTint = 0.22f
+
+/** The queue sheet: one tinted surface with round top corners, faded in by [progress] (0 = plain page,
+ *  1 = sheet). A hairline highlight rides the top edge and corners and fades out within a few dp. */
+private fun Modifier.queueSheet(tone: () -> Color, rim: Color, sheen: Color, progress: () -> Float): Modifier = this
+    .graphicsLayer {
+        val p = progress()
+        clip = p > 0f
+        shape = RoundedCornerShape(topStart = QueueSheetCorner * p, topEnd = QueueSheetCorner * p)
+    }
+    .drawWithContent {
+        val p = progress()
+        if (p > 0f) {
+            drawRect(tone(), alpha = p)
+            // Glass: a soft sheen falling from the sheet's top edge.
+            val sheenH = 140.dp.toPx().coerceAtMost(size.height)
+            drawRect(
+                brush = Brush.verticalGradient(listOf(sheen, Color.Transparent), startY = 0f, endY = sheenH),
+                size = Size(size.width, sheenH),
+                alpha = p,
+            )
+        }
+        drawContent()
+        if (p > 0f) {
+            val r = QueueSheetCorner.toPx() * p
+            drawRoundRect(
+                brush = Brush.verticalGradient(0f to rim, 1f to rim.copy(alpha = 0f), startY = 0f, endY = 36.dp.toPx()),
+                // Taller than the list: only the top edge and corners are inside the clip.
+                size = Size(size.width, size.height + r * 2),
+                cornerRadius = CornerRadius(r, r),
+                style = Stroke(width = 2.dp.toPx()),
+                alpha = p,
+            )
+        }
+    }
+
+/** The drag handle at the top of the pinned queue sheet: small, soft, and clear of the curve. */
+@Composable
+private fun QueueSheetHandle() {
+    Box(
+        Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 2.dp).a11ySilent(),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier
+                .size(width = 36.dp, height = 4.dp)
+                .clip(CircleShape)
+                .background(DesignColors.InkStrong.copy(alpha = 0.28f)),
+        )
+    }
+}
+
+/** The now-playing row that replaces the player's top bar while the queue is scrolled over the cover:
+ *  the cover, title and artist, and compact transport controls ending in a filled play/pause disc. */
 @Composable
 private fun QueueMiniHeader(
     coordinator: PlaybackCoordinator,
@@ -1064,23 +1162,28 @@ private fun QueueMiniHeader(
     onExpand: () -> Unit,
 ) {
     val player = coordinator.player
+    val playing = status.showsPause()
     Row(
         Modifier
             .fillMaxWidth()
             .clickable(role = Role.Button, onClick = onExpand)
-            // Same 40dp row height as [PlayerTopBar], so swapping the two never shifts the list under them.
-            .padding(start = 16.dp, end = 8.dp)
-            .heightIn(min = 40.dp),
+            // The bottom inset is the gap to the sheet's curve below.
+            .padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(40.dp).clip(RoundedCornerShape(DesignCorners.ThumbSmall)).a11ySilent()) {
-            ArtImage(current?.displayThumbnailUrl, RoundedCornerShape(DesignCorners.ThumbSmall), seed = current?.displayTitle)
+        Box(
+            Modifier
+                .size(52.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .a11ySilent(),
+        ) {
+            ArtImage(current?.displayThumbnailUrl, RoundedCornerShape(10.dp), seed = current?.displayTitle)
         }
         Column(Modifier.weight(1f)) {
             Text(
                 current?.displayTitle.orEmpty(),
-                style = TextStyle(fontSize = DesignType.Body, fontWeight = FontWeight.Medium, color = DesignColors.InkStrong),
+                style = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = DesignColors.InkStrong),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -1091,23 +1194,59 @@ private fun QueueMiniHeader(
                 Modifier.padding(top = 2.dp),
             )
         }
+        val haptics = rememberMusicoHaptics()
+        val prevNudge = rememberNudge(direction = -1f)
+        val nextNudge = rememberNudge(direction = 1f)
         ActionIcon(
             Icons.Default.SkipPrevious,
             stringResource(Res.string.cd_previous),
+            modifier = Modifier.nudge(prevNudge),
+            iconSize = 28.dp,
+            hitSize = 44.dp,
             tint = DesignColors.InkStrong,
-            onClick = { player.skipPrev() },
+            onClick = {
+                prevNudge.fire()
+                player.skipPrev()
+            },
         )
-        ActionIcon(
-            if (status.showsPause()) Icons.Default.Pause else Icons.Default.PlayArrow,
-            stringResource(if (status.showsPause()) Res.string.cd_pause else Res.string.cd_play),
-            tint = DesignColors.InkStrong,
-            onClick = { player.togglePlay() },
-        )
+        val playSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+        Box(
+            Modifier
+                .size(44.dp)
+                .pressScale(playSource, 0.92f)
+                .clip(CircleShape)
+                .background(DesignColors.InkStrong)
+                .clickable(
+                    interactionSource = playSource,
+                    indication = androidx.compose.foundation.LocalIndication.current,
+                    role = Role.Button,
+                ) {
+                    haptics.tick()
+                    player.togglePlay()
+                }
+                .a11yActionLabel(stringResource(if (playing) Res.string.cd_pause else Res.string.cd_play)),
+            contentAlignment = Alignment.Center,
+        ) {
+            GlyphSwap(playing) { isPlaying ->
+                Icon(
+                    if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                    null,
+                    Modifier.size(28.dp),
+                    tint = DesignColors.OnInk,
+                )
+            }
+        }
         ActionIcon(
             Icons.Default.SkipNext,
             stringResource(Res.string.cd_next),
+            modifier = Modifier.nudge(nextNudge),
+            iconSize = 28.dp,
+            hitSize = 44.dp,
             tint = DesignColors.InkStrong,
-            onClick = { player.skipNext() },
+            onClick = {
+                nextNudge.fire()
+                player.skipNext()
+            },
         )
     }
 }
@@ -1116,11 +1255,40 @@ private fun QueueMiniHeader(
 @Composable
 private fun PlayerPaneTabs(commentsSelected: Boolean, onSelect: (comments: Boolean) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        FeedChip(stringResource(Res.string.up_next), selected = !commentsSelected, transparentUnselected = true) { onSelect(false) }
-        FeedChip(stringResource(Res.string.video_details_comments), selected = commentsSelected, transparentUnselected = true) { onSelect(true) }
+        PaneTab(stringResource(Res.string.up_next), selected = !commentsSelected) { onSelect(false) }
+        PaneTab(stringResource(Res.string.video_details_comments), selected = commentsSelected) { onSelect(true) }
+    }
+}
+
+/** One tab of [PlayerPaneTabs]: a soft pill of the ink color when selected (never a hard white block),
+ *  plain secondary text otherwise. */
+@Composable
+private fun PaneTab(title: String, selected: Boolean, onClick: () -> Unit) {
+    val motion = MusicoMotion.move<Color>(MusicoMotion.Quick)
+    val fill by animateColorAsState(
+        if (selected) DesignColors.InkStrong.copy(alpha = if (DesignColors.isDark) 0.16f else 0.10f) else Color.Transparent,
+        motion,
+        label = "paneTabFill",
+    )
+    val ink by animateColorAsState(
+        if (selected) DesignColors.InkStrong else DesignColors.InkSecondary,
+        motion,
+        label = "paneTabInk",
+    )
+    ChipTapArea(onClick, selected = selected) { indication ->
+        Row(
+            Modifier
+                .clip(RoundedCornerShape(percent = 50))
+                .background(fill)
+                .then(indication)
+                .padding(horizontal = 16.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(title, style = TextStyle(fontSize = ChipTextSize, fontWeight = FontWeight.Medium, color = ink), maxLines = 1)
+        }
     }
 }
 
@@ -1196,11 +1364,21 @@ private fun LandscapeNowPlaying(
                 }
                 val queueMoreFocus = remember { LoadMoreFocus() }
                 QueueMoreSettle(queueMoreFocus, queue)
+                val rowKeys = remember(queue.items) { queueRowKeys(queue.items) }
                 LazyColumn(state = queueListState, modifier = Modifier.weight(1f).listKeyboardNavigation(items = true)) {
-                    itemsIndexed(queue.items) { index, item ->
+                    itemsIndexed(queue.items, key = { index, _ -> rowKeys[index] }) { index, item ->
                         val current = index == queue.currentIndex
-                        QueueRow(coordinator, index, item, current = current, dragState, large = largeRows,
-                            focusRequester = if (current) currentRowFocus else null, modifier = queueMoreFocus.item(index))
+                        QueueRow(
+                            coordinator,
+                            index,
+                            item,
+                            current = current,
+                            dragState,
+                            large = largeRows,
+                            focusRequester = if (current) currentRowFocus else null,
+                            modifier = queueMoreFocus.item(index),
+                            itemModifier = glide(placement = dragState.draggingIndex != index),
+                        )
                     }
                     queue.more?.let { more -> item { QueueMoreRow(player, more, queue.items.size, queueMoreFocus) } }
                 }
@@ -1431,8 +1609,6 @@ private fun BoxScope.FullscreenVideoControls(
     progress: io.github.yeasirrifat.musico.player.Progress,
     current: PlayableItem?,
     sponsorBlock: SponsorBlockState,
-    fillScreen: Boolean,
-    onToggleFill: () -> Unit,
     rotation: VideoRotation,
     onSelectRotation: ((VideoRotation) -> Unit)?,
     onExit: () -> Unit,
@@ -1469,16 +1645,6 @@ private fun BoxScope.FullscreenVideoControls(
             }
             CaptionToggle(player, coordinator.graph.settings, offTint = OverlayInk, iconSize = iconSize, hitSize = hitSize)
             if (onSelectRotation != null) RotationMenuButton(rotation, onSelectRotation, iconSize, hitSize)
-            if (!showsAudioOnly(player)) {
-                ActionIcon(
-                    if (fillScreen) Icons.Default.FitScreen else Icons.Default.CropFree,
-                    stringResource(if (fillScreen) Res.string.cd_fit_video else Res.string.cd_fill_video),
-                    iconSize = iconSize,
-                    hitSize = hitSize,
-                    tint = OverlayInk,
-                    onClick = onToggleFill,
-                )
-            }
             ActionIcon(
                 Icons.Default.FullscreenExit,
                 stringResource(Res.string.cd_exit_fullscreen),
@@ -2416,12 +2582,29 @@ private fun lyricsSearchUrl(item: PlayableItem): String {
 private fun SeekBar(player: io.github.yeasirrifat.musico.player.Player, progress: Progress) {
     var scrubMs by remember { mutableStateOf<Long?>(null) }
     val labelProgress = scrubMs?.let { progress.copy(positionMs = it) } ?: progress
+    // While a finger is scrubbing, the time it is pointing at grows and darkens so the thumb never hides it.
+    val scrubEmphasis by animateFloatAsState(
+        if (scrubMs != null) 1f else 0f,
+        MusicoMotion.move(MusicoMotion.Quick),
+        label = "scrubTime",
+    )
     Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 2.dp)) {
         SeekSlider(player, progress, trackColor = DesignColors.OutlineSoft, onScrubMs = { scrubMs = it }, barHeight = 32.dp)
         MediaLtr {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 val timeStyle = TextStyle(fontSize = DesignType.Caption, fontWeight = FontWeight.SemiBold, color = DesignColors.InkSecondary)
-                Text(labelProgress.progressLabel.orEmpty(), style = timeStyle, modifier = Modifier.a11ySilent())
+                Text(
+                    labelProgress.progressLabel.orEmpty(),
+                    style = timeStyle.copy(color = lerp(DesignColors.InkSecondary, DesignColors.InkStrong, scrubEmphasis)),
+                    modifier = Modifier
+                        .graphicsLayer {
+                            val grow = 1f + 0.14f * scrubEmphasis
+                            scaleX = grow
+                            scaleY = grow
+                            transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f)
+                        }
+                        .a11ySilent(),
+                )
                 Spacer(Modifier.weight(1f))
                 DurationLabel(player, progress, timeStyle)
             }
@@ -2546,6 +2729,11 @@ private fun TransportButtons(
     val iconSize = (24.dp * scale).evenPx()
     val hitSize = (40.dp * scale).evenPx()
     val circle = playSize.evenPx()
+    val haptics = rememberMusicoHaptics()
+    val rewindNudge = rememberNudge(direction = -1f)
+    val prevNudge = rememberNudge(direction = -1f)
+    val nextNudge = rememberNudge(direction = 1f)
+    val forwardNudge = rememberNudge(direction = 1f)
     Row(
         // SpaceEvenly inside a capped width: the gaps grow with the window (≈ the mockup's 26dp
         // at phone width) up to the cap, instead of a fixed cluster.
@@ -2559,18 +2747,26 @@ private fun TransportButtons(
         ActionIcon(
             Icons.Default.FastRewind,
             stringResource(Res.string.cd_rewind10),
+            modifier = Modifier.nudge(rewindNudge),
             iconSize = iconSize,
             hitSize = hitSize,
             tint = iconTint,
-            onClick = { player.seekTo((player.progress.value.positionMs - 10_000).coerceAtLeast(0)) },
+            onClick = {
+                rewindNudge.fire()
+                player.seekTo((player.progress.value.positionMs - 10_000).coerceAtLeast(0))
+            },
         )
         ActionIcon(
             Icons.Default.SkipPrevious,
             stringResource(Res.string.cd_previous),
+            modifier = Modifier.nudge(prevNudge),
             iconSize = iconSize,
             hitSize = hitSize,
             tint = iconTint,
-            onClick = { player.skipPrev() },
+            onClick = {
+                prevNudge.fire()
+                player.skipPrev()
+            },
         )
         val playSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
         Box(
@@ -2580,7 +2776,10 @@ private fun TransportButtons(
                     interactionSource = playSource,
                     indication = androidx.compose.foundation.LocalIndication.current,
                     role = Role.Button,
-                ) { player.togglePlay() }
+                ) {
+                    haptics.tick()
+                    player.togglePlay()
+                }
                 .a11yActionLabel(stringResource(if (playing) Res.string.cd_pause else Res.string.cd_play)),
             contentAlignment = Alignment.Center,
         ) {
@@ -2596,18 +2795,26 @@ private fun TransportButtons(
         ActionIcon(
             Icons.Default.SkipNext,
             stringResource(Res.string.cd_next),
+            modifier = Modifier.nudge(nextNudge),
             iconSize = iconSize,
             hitSize = hitSize,
             tint = iconTint,
-            onClick = { player.skipNext() },
+            onClick = {
+                nextNudge.fire()
+                player.skipNext()
+            },
         )
         ActionIcon(
             Icons.Default.FastForward,
             stringResource(Res.string.cd_forward10),
+            modifier = Modifier.nudge(forwardNudge),
             iconSize = iconSize,
             hitSize = hitSize,
             tint = iconTint,
-            onClick = { player.seekTo(player.progress.value.positionMs + 10_000) },
+            onClick = {
+                forwardNudge.fire()
+                player.seekTo(player.progress.value.positionMs + 10_000)
+            },
         )
     }
 }
@@ -2682,6 +2889,18 @@ private fun QueueHeader(
     onLocateCurrent: (() -> Unit)?,
 ) {
     val player = coordinator.player
+    val haptics = rememberMusicoHaptics()
+    // The two mode buttons ease between off and on instead of cutting.
+    val loopTint by animateColorAsState(
+        if (loopMode != LoopMode.None) DesignColors.Accent else DesignColors.InkSoft,
+        MusicoMotion.move(MusicoMotion.Quick),
+        label = "loopTint",
+    )
+    val shuffleTint by animateColorAsState(
+        if (shuffle) DesignColors.Accent else DesignColors.InkSoft,
+        MusicoMotion.move(MusicoMotion.Quick),
+        label = "shuffleTint",
+    )
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -2709,14 +2928,18 @@ private fun QueueHeader(
         ActionIcon(
             if (loopMode == LoopMode.One) Icons.Default.RepeatOne else Icons.Default.Repeat,
             stringResource(loopMode.label()),
-            tint = if (loopMode != LoopMode.None) DesignColors.Accent else DesignColors.InkSoft,
-            onClick = { player.setLoopMode(loopMode.cycled()) },
+            modifier = Modifier.popOnChecked(loopMode != LoopMode.None),
+            tint = loopTint,
+            onClick = {
+                haptics.tick()
+                player.setLoopMode(loopMode.cycled())
+            },
         )
         ToggleActionIcon(
             Icons.Default.Shuffle,
             stringResource(Res.string.cd_shuffle),
             checked = shuffle,
-            tint = if (shuffle) DesignColors.Accent else DesignColors.InkSoft,
+            tint = shuffleTint,
             onCheckedChange = { player.setShuffle(it) },
         )
     }
@@ -2744,15 +2967,25 @@ private fun QueueRow(
     large: Boolean = false,
     focusRequester: FocusRequester? = null,
     modifier: Modifier = Modifier,
+    itemModifier: Modifier = Modifier,
 ) {
     val dragging = dragState.draggingIndex == index
+    // The row rises under the finger on a spring and settles back when dropped, rather than snapping.
+    val lift by animateFloatAsState(if (dragging) 1.02f else 1f, MusicoMotion.PressSpring, label = "queueRowLift")
     val swipeState = rememberSwipeToDismissBoxState()
     val currentIndex by rememberUpdatedState(index)
-    // Rows are keyed by position: once the swiped row is gone its slot shows the next item, so the
-    // state must be back at Settled in the same frame.
+    // Rows are keyed by item: a removed row leaves with its own exit, so it must stay swiped out until it
+    // is gone. It is put back only when it is still here after the removal (nothing was removed, or an
+    // identical song queued twice handed it down to the survivor).
     LaunchedEffect(swipeState.currentValue) {
         if (swipeState.currentValue != SwipeToDismissBoxValue.Settled) {
-            coordinator.player.removeAt(currentIndex)
+            val player = coordinator.player
+            val before = player.queue.value.items.size
+            player.removeAt(currentIndex)
+            if (player.queue.value.items.size < before) {
+                withFrameNanos { }
+                withFrameNanos { }
+            }
             swipeState.snapTo(SwipeToDismissBoxValue.Settled)
         }
     }
@@ -2771,12 +3004,10 @@ private fun QueueRow(
                 }
             }
         },
-        modifier = Modifier
+        modifier = itemModifier
             .zIndex(if (dragging) 1f else 0f)
             .graphicsLayer {
                 translationY = if (dragging) dragState.dragOffset else 0f
-                // The picked-up row lifts a little under the finger.
-                val lift = if (dragging) 1.02f else 1f
                 scaleX = lift
                 scaleY = lift
             },
@@ -2785,6 +3016,14 @@ private fun QueueRow(
     ) {
         val swiping = swipeState.dismissDirection != SwipeToDismissBoxValue.Settled
         QueueRowContent(coordinator, index, item, current, dragState, large, dragging, swiping, focusRequester, modifier)
+    }
+}
+
+/** One list key per queue row: the song's id, with `#n` on repeats (a queue may hold a song twice, and a repeated key crashes the list). */
+private fun queueRowKeys(items: List<PlayableItem>): List<String> = uniqueKeys("queue", items) { item ->
+    when (item) {
+        is PlayableItem.YtMedia -> item.videoId
+        is PlayableItem.LocalMedia -> item.mediaId?.toString() ?: item.uri
     }
 }
 
@@ -2806,7 +3045,7 @@ private fun QueueRowContent(
     val highlight by animateColorAsState(
         if (current) {
             // On a tinted player the playing row is a soft lift of the ink; on a plain one, the accent wash.
-            if (LocalNowPlayingTint.current != Color.Unspecified) {
+            if (LocalNowPlayingTint.current != null) {
                 DesignColors.InkStrong.copy(alpha = if (DesignColors.isDark) 0.12f else 0.08f)
             } else {
                 DesignColors.Accent.copy(alpha = if (DesignColors.isDark) 0.16f else 0.10f)
@@ -2903,7 +3142,7 @@ private fun QueueRowContent(
                 },
             contentAlignment = Alignment.Center,
         ) {
-            Icon(Icons.Default.Menu, null, Modifier.size(24.dp), tint = DesignColors.Ink)
+            Icon(Icons.Default.Menu, null, Modifier.size(22.dp), tint = DesignColors.InkFaint)
         }
     }
 }

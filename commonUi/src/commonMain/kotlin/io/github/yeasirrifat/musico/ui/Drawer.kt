@@ -1,6 +1,7 @@
 package io.github.yeasirrifat.musico.ui
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateFloatAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -30,6 +31,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -120,11 +122,11 @@ fun AppDrawer(
 ) {
     ModalDrawerSheet(
         modifier = Modifier.offset(x = -startInset).width(DrawerSheetWidth + startInset),
-        drawerContainerColor = DrawerBlack,
+        drawerContainerColor = DrawerBlack.copy(alpha = 0.88f),
         drawerShape = RoundedCornerShape(0.dp),
         windowInsets = WindowInsets(0),
     ) {
-        Column(Modifier.fillMaxHeight().padding(start = startInset)) {
+        Column(Modifier.fillMaxHeight().glassSheen(220.dp).glassEndEdge().padding(start = startInset)) {
             DrawerHeader(premium)
             HorizontalDivider(color = DrawerDivider)
             val listed = listedSections(showCatalogue, guest, showDonate)
@@ -209,9 +211,15 @@ private fun DrawerRow(
         // Every row: same 48dp height, same icon slot, same start; the selected row sits on a neutral
         // chip and its label turns red.
         val rowFill by animateColorAsState(
-            if (active) androidx.compose.material3.MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+            if (active) androidx.compose.material3.MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.90f) else Color.Transparent,
             MusicoMotion.move(MusicoMotion.Quick),
             label = "drawerRowFill",
+        )
+        // The glass finish of the selected chip fades in with its fill.
+        val finishAlpha by animateFloatAsState(
+            if (active) 1f else 0f,
+            MusicoMotion.move(MusicoMotion.Quick),
+            label = "drawerRowFinish",
         )
         Box(
             Modifier.fillMaxWidth().padding(horizontal = 12.dp).then(focusMod)
@@ -220,6 +228,7 @@ private fun DrawerRow(
                 .bounceClickable(pressedScale = 0.97f, onClick = onClick)
                 .semantics { selected = active },
         ) {
+            Box(Modifier.matchParentSize().alpha(finishAlpha).glassFinish(RoundedCornerShape(12.dp)))
             Row(
                 Modifier.fillMaxWidth().height(DrawerItemHeight).padding(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(20.dp),

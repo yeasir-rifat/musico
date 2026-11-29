@@ -619,18 +619,31 @@ private fun SubscribePill(subscribed: Boolean?, subscribing: Boolean, onToggle: 
  *  signed out ([saved] null), a tap explains that saving needs sign-in. */
 @Composable
 private fun SavePlaylistToggle(saved: Boolean?, saving: Boolean, onToggle: () -> Unit) {
-    if (saving) {
-        Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(Modifier.size(18.dp), color = DesignColors.InkMuted, strokeWidth = 2.dp)
-        }
-        return
-    }
     val snackbar = LocalSnackbar.current
     val signIn = stringResource(Res.string.playlist_sign_in_to_save)
-    ActionIcon(
-        if (saved == true) Icons.AutoMirrored.Filled.PlaylistAddCheck else Icons.AutoMirrored.Filled.PlaylistAdd,
-        stringResource(if (saved == true) Res.string.cd_remove_playlist_from_library else Res.string.cd_save_playlist),
-        tint = if (saved == true) DesignColors.Accent else DesignColors.InkMuted,
-        onClick = { if (saved == null) snackbar(signIn) else onToggle() },
-    )
+    val haptics = rememberMusicoHaptics()
+    // Only a tap pops the check: a page that opens already saved must not.
+    var tapped by remember { mutableStateOf(false) }
+    Box(Modifier.popOnChecked(saved == true && tapped)) {
+        if (saving) {
+            Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(Modifier.size(18.dp), color = DesignColors.InkMuted, strokeWidth = 2.dp)
+            }
+        } else {
+            ActionIcon(
+                if (saved == true) Icons.AutoMirrored.Filled.PlaylistAddCheck else Icons.AutoMirrored.Filled.PlaylistAdd,
+                stringResource(if (saved == true) Res.string.cd_remove_playlist_from_library else Res.string.cd_save_playlist),
+                tint = if (saved == true) DesignColors.Accent else DesignColors.InkMuted,
+                onClick = {
+                    if (saved == null) {
+                        snackbar(signIn)
+                    } else {
+                        tapped = true
+                        haptics.tick()
+                        onToggle()
+                    }
+                },
+            )
+        }
+    }
 }

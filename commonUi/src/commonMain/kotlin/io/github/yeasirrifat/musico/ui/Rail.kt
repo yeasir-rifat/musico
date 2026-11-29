@@ -1,6 +1,8 @@
 package io.github.yeasirrifat.musico.ui
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -52,6 +54,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusDirection
@@ -303,7 +306,8 @@ private fun RailPanel(
     onEntryFailed: () -> Unit,
 ) {
     val width by animateDpAsState(if (expanded) DesignSpacing.RailExpandedWidth else DesignSpacing.RailCollapsedWidth)
-    Box(Modifier.width(width).fillMaxHeight().clipToBounds().background(background)) {
+    // Glass: the chrome tone at 92% under a sheen falling from the top; the divider beside it is the rim.
+    Box(Modifier.width(width).fillMaxHeight().clipToBounds().background(background.scaleAlpha(0.92f)).glassSheen(160.dp)) {
         // Laid out at the final width and clipped by the animated panel: the labels must not reflow on the way.
         Column(
             Modifier.wrapContentWidth(Alignment.Start, unbounded = true).fillMaxHeight()
@@ -556,6 +560,10 @@ private fun ColumnScope.RailSections(
 private fun RailIconItem(section: AppSection, active: Boolean, focusRequester: FocusRequester?, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val label = stringResource(section.label)
+    // The selected chip's fill and glass finish glide in and out, as the drawer's do.
+    val chipMotion = MusicoMotion.move<Color>(MusicoMotion.Quick)
+    val fill by animateColorAsState(if (active) scheme.primaryContainer.copy(alpha = 0.90f) else Color.Transparent, chipMotion, label = "railChipFill")
+    val finishAlpha by animateFloatAsState(if (active) 1f else 0f, MusicoMotion.move(MusicoMotion.Quick), label = "railChipFinish")
     Box(
         Modifier.size(RailItemTarget)
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
@@ -565,9 +573,10 @@ private fun RailIconItem(section: AppSection, active: Boolean, focusRequester: F
                 selected = active
                 contentDescription = label
             }
-            .background(if (active) scheme.primaryContainer else Color.Transparent),
+            .background(fill),
         contentAlignment = Alignment.Center,
     ) {
+        Box(Modifier.matchParentSize().alpha(finishAlpha).glassFinish(RailItemShape))
         Icon(section.icon, null, Modifier.size(DesignSpacing.Space24), tint = if (section.hasBrandIcon) Color.Unspecified else if (active) scheme.onPrimaryContainer else DesignColors.Ink)
     }
 }

@@ -1,9 +1,11 @@
 package io.github.yeasirrifat.musico.ui
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -39,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -87,6 +90,18 @@ private const val HistoryLimit = 500
 
 /** History rows shown above the live suggestions while typing, so a long history never buries them. */
 private const val TypedHistoryMatches = 5
+
+private enum class SearchPane { Empty, History, Suggestions }
+
+private class Held<T>(var value: T)
+
+private class SuggestionRows(val typed: String, val history: List<String>, val fresh: List<String>)
+
+private fun suggestionRows(history: List<String>, typed: String, suggestions: List<String>): SuggestionRows {
+    val matches = history.asSequence().filter { it.contains(typed, ignoreCase = true) }.take(TypedHistoryMatches).toList()
+    val fresh = suggestions.filter { suggestion -> matches.none { it.equals(suggestion, ignoreCase = true) } }
+    return SuggestionRows(typed, matches, fresh)
+}
 
 /**
  * The search layer's retained state — query, mode, results and scroll. Hoisted into the app's
@@ -287,31 +302,48 @@ fun SearchScreen(
                     },
                 ),
             )
-            when {
-                s.field.text.isBlank() && history.isEmpty() ->
-                    EmptyState(stringResource(Res.string.search_type_to_search), icon = Icons.Default.Search, onReload = null)
-                s.field.text.isBlank() -> LazyColumn(Modifier.fillMaxSize().itemList(), contentPadding = PaddingValues(bottom = LocalMiniPlayerInset.current)) {
-                    historyRows(history) { entry -> AnnotatedString(entry) }
-                    item { ClearHistoryRow { saveHistory(emptyList()) } }
-                }
-                else -> {
-                    val typed = s.field.text.trim()
-                    val historyMatches = history.asSequence().filter { it.contains(typed, ignoreCase = true) }.take(TypedHistoryMatches).toList()
-                    val newSuggestions = suggestions.filter { suggestion ->
-                        historyMatches.none { it.equals(suggestion, ignoreCase = true) }
-                    }
-                    LazyColumn(Modifier.fillMaxSize().itemList(), contentPadding = PaddingValues(bottom = LocalMiniPlayerInset.current)) {
-                        historyRows(historyMatches) { entry -> suggestionText(entry, typed) }
-                        val suggestionKeys = uniqueKeys("suggestion", newSuggestions) { it }
-                        items(newSuggestions.size, key = { suggestionKeys[it] }) { index ->
-                            val sug = newSuggestions[index]
-                            Glide {
-                                QueryRow(
-                                    icon = Icons.Default.Search,
-                                    text = suggestionText(sug, s.field.text),
-                                    onClick = { submit(sug) },
-                                    onInsert = { setField(sug) },
-                                )
+            val blank = s.field.text.isBlank()
+            val pane = when {
+                blank && history.isEmpty() -> SearchPane.Empty
+                blank -> SearchPane.History
+                else -> SearchPane.Suggestions
+            }
+            // A pane that is fading out keeps the rows it last showed, so emptying the field never flashes other rows.
+            val heldHistory = remember { Held(history) }
+            val heldRows = remember { Held(SuggestionRows("", emptyList(), emptyList())) }
+            if (pane == SearchPane.History) heldHistory.value = history
+            if (pane == SearchPane.Suggestions) heldRows.value = suggestionRows(history, s.field.text.trim(), suggestions)
+            val shownHistory = heldHistory.value
+            val shownRows = heldRows.value
+            AnimatedContent(
+                targetState = pane,
+                modifier = Modifier.fillMaxSize(),
+                transitionSpec = { MusicoMotion.paneSwap() },
+                label = "searchPane",
+            ) { shown ->
+                val inset = PaddingValues(bottom = LocalMiniPlayerInset.current)
+                // The leaving pane is still drawn for a moment; it must not be read out or found twice.
+                Box(Modifier.fillMaxSize().then(if (shown == pane) Modifier else Modifier.clearAndSetSemantics {})) {
+                    when (shown) {
+                        SearchPane.Empty ->
+                            EmptyState(stringResource(Res.string.search_type_to_search), icon = Icons.Default.Search, onReload = null)
+                        SearchPane.History -> LazyColumn(Modifier.fillMaxSize().itemList(), contentPadding = inset) {
+                            historyRows(shownHistory) { entry -> AnnotatedString(entry) }
+                            item { ClearHistoryRow { saveHistory(emptyList()) } }
+                        }
+                        SearchPane.Suggestions -> LazyColumn(Modifier.fillMaxSize().itemList(), contentPadding = inset) {
+                            historyRows(shownRows.history) { entry -> suggestionText(entry, shownRows.typed) }
+                            // Slot keys: a new answer rewrites the rows in place; only the tail rows come or go.
+                            items(shownRows.fresh.size, key = { "suggestion:slot:$it" }) { index ->
+                                val sug = shownRows.fresh[index]
+                                Glide {
+                                    QueryRow(
+                                        icon = Icons.Default.Search,
+                                        text = suggestionText(sug, shownRows.typed),
+                                        onClick = { submit(sug) },
+                                        onInsert = { setField(sug) },
+                                    )
+                                }
                             }
                         }
                     }

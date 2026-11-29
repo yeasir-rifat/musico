@@ -2,6 +2,7 @@ package io.github.yeasirrifat.musico.ui
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -52,6 +53,12 @@ internal fun SquareAlbumArt(
         MusicoMotion.SoftSpring,
         label = "albumArtScale",
     )
+    // The shadow settles with the cover: a lifted cover casts a wide shadow, a resting one a tight shadow.
+    val elevation by animateDpAsState(
+        if (playing) 28.dp else 8.dp,
+        MusicoMotion.move(MusicoMotion.Emphasized),
+        label = "albumArtShadow",
+    )
     Box(
         modifier
             .fillMaxWidth()
@@ -75,7 +82,7 @@ internal fun SquareAlbumArt(
                     scaleX = scale
                     scaleY = scale
                 }
-                .shadow(if (playing) 28.dp else 8.dp, ArtCorner, clip = false)
+                .shadow(elevation, ArtCorner, clip = false)
                 .clip(ArtCorner)
                 .background(DesignColors.Placeholder),
         ) {

@@ -33,6 +33,7 @@ import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.RecordVoiceOver
 import androidx.compose.material.icons.outlined.Subtitles
 import androidx.compose.material.icons.outlined.Videocam
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
@@ -152,67 +153,75 @@ internal fun DownloadSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = DesignColors.Surface,
+        // Glass: the sheet's own container is transparent; the glass (translucent fill + sheen + rim) is painted by
+        // the Column below, INSIDE the sheet, so it moves with the sheet's drag and enter/exit slide (a modifier
+        // given to the sheet itself sits outside that offset). The drag handle is drawn there too, over the glass.
+        containerColor = Color.Transparent,
+        shape = GlassSheetShape,
+        dragHandle = null,
     ) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .navigationBarsPadding()
-                .padding(start = DesignSpacing.Space24, end = DesignSpacing.Space24, bottom = DesignSpacing.Space24),
-            verticalArrangement = Arrangement.spacedBy(DesignSpacing.Space16),
-        ) {
-            SheetHeader(state, onRename = { renaming = true })
-            val options = state.options
-            when {
-                state.isLive -> LiveNotDownloadable()
-                options == null && state.errorCode != null -> ProbeFailed(state.errorCode!!, onRetry, onSignIn)
-                options == null -> ProbeLoading()
-                else -> {
-                    if (state.hasVideo) TypeSegments(state)
-                    if (state.hasVideo && !state.audioOnly) QualityGrid(state) else AudioFormats(state, options.audio)
-                    Column {
-                        if (state.format.kind == DownloadKind.VIDEO) {
+        Column(Modifier.fillMaxWidth().glassSheet(DesignColors.Surface, opacity = 0.93f)) {
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { BottomSheetDefaults.DragHandle() }
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .navigationBarsPadding()
+                    .padding(start = DesignSpacing.Space24, end = DesignSpacing.Space24, bottom = DesignSpacing.Space24),
+                verticalArrangement = Arrangement.spacedBy(DesignSpacing.Space16),
+            ) {
+                SheetHeader(state, onRename = { renaming = true })
+                val options = state.options
+                when {
+                    state.isLive -> LiveNotDownloadable()
+                    options == null && state.errorCode != null -> ProbeFailed(state.errorCode!!, onRetry, onSignIn)
+                    options == null -> ProbeLoading()
+                    else -> {
+                        if (state.hasVideo) TypeSegments(state)
+                        if (state.hasVideo && !state.audioOnly) QualityGrid(state) else AudioFormats(state, options.audio)
+                        Column {
+                            if (state.format.kind == DownloadKind.VIDEO) {
+                                DropdownOptionRow(
+                                    Icons.Outlined.InsertDriveFile,
+                                    stringResource(Res.string.download_container),
+                                    state.format.displayName(),
+                                    containerChoices(state),
+                                )
+                            }
+                            if (state.showsAudioQuality) {
+                                DropdownOptionRow(
+                                    Icons.Outlined.HighQuality,
+                                    stringResource(Res.string.download_quality),
+                                    audioQualityLabel(state),
+                                    audioQualityChoices(state),
+                                )
+                            }
                             DropdownOptionRow(
-                                Icons.Outlined.InsertDriveFile,
-                                stringResource(Res.string.download_container),
-                                state.format.displayName(),
-                                containerChoices(state),
+                                Icons.Outlined.RecordVoiceOver,
+                                stringResource(Res.string.download_audio_track),
+                                audioTrackLabel(state),
+                                audioTrackChoices(state),
+                            )
+                            if (options.captions.isNotEmpty() && state.captionsSupported) {
+                                DropdownOptionRow(
+                                    Icons.Outlined.Subtitles,
+                                    stringResource(Res.string.download_captions),
+                                    captionSummary(state),
+                                    captionChoices(state),
+                                )
+                            }
+                            OptionRow(
+                                Icons.Outlined.Folder,
+                                stringResource(Res.string.download_save_to),
+                                locationName ?: stringResource(Res.string.download_location_not_set),
+                                onClick = onPickLocation,
                             )
                         }
-                        if (state.showsAudioQuality) {
-                            DropdownOptionRow(
-                                Icons.Outlined.HighQuality,
-                                stringResource(Res.string.download_quality),
-                                audioQualityLabel(state),
-                                audioQualityChoices(state),
-                            )
-                        }
-                        DropdownOptionRow(
-                            Icons.Outlined.RecordVoiceOver,
-                            stringResource(Res.string.download_audio_track),
-                            audioTrackLabel(state),
-                            audioTrackChoices(state),
-                        )
-                        if (options.captions.isNotEmpty() && state.captionsSupported) {
-                            DropdownOptionRow(
-                                Icons.Outlined.Subtitles,
-                                stringResource(Res.string.download_captions),
-                                captionSummary(state),
-                                captionChoices(state),
-                            )
-                        }
-                        OptionRow(
-                            Icons.Outlined.Folder,
-                            stringResource(Res.string.download_save_to),
-                            locationName ?: stringResource(Res.string.download_location_not_set),
-                            onClick = onPickLocation,
-                        )
                     }
                 }
+                if (state.options != null && !state.isLive) SaveAsQuickCheckbox(state)
+                DownloadButton(state, onDownload)
             }
-            if (state.options != null && !state.isLive) SaveAsQuickCheckbox(state)
-            DownloadButton(state, onDownload)
         }
     }
     if (renaming) RenameDialog(state, onDone = { renaming = false })

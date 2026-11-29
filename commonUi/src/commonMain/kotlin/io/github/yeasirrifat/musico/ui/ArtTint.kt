@@ -4,6 +4,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -24,7 +25,9 @@ import kotlin.math.sin
  * the pinned queue header and the playing queue row borrow it, so the whole player reads as one object
  * that takes on the color of whatever is playing.
  */
-internal val LocalNowPlayingTint = staticCompositionLocalOf { Color.Unspecified }
+/** The animated tint as a [State]: readers take `.value` inside draw/graphics lambdas, so the color animation
+ * repaints instead of recomposing the whole player. Null while no tinted player is composed. */
+internal val LocalNowPlayingTint = staticCompositionLocalOf<State<Color>?> { null }
 
 /** The dominant hue of an artwork: [colorful] is false for near-gray art (black, white, monochrome). */
 internal class ArtHue(val hue: Float, val sat: Float, val colorful: Boolean)
@@ -51,7 +54,7 @@ internal fun Color.over(surface: Color, fraction: Float): Color = lerp(surface, 
  * surface. Colors are cached per url, so a track already seen tints on its first frame.
  */
 @Composable
-internal fun rememberArtTint(url: String?): Color {
+internal fun rememberArtTint(url: String?): State<Color> {
     val loader = LocalImageLoader.current
     val dark = DesignColors.isDark
     var shown by remember { mutableStateOf(url?.let { ArtHueCache[it] }) }
@@ -65,14 +68,18 @@ internal fun rememberArtTint(url: String?): Color {
             return@LaunchedEffect
         }
         if (loader == null) return@LaunchedEffect
-        val bitmap = loader.loadOrNull(artImageRequest(url, ArtSamplePx, ArtSamplePx)) ?: return@LaunchedEffect
+        val bitmap = loader.loadOrNull(artImageRequest(url, ArtSamplePx, ArtSamplePx))
+        if (bitmap == null) {
+            shown = null
+            return@LaunchedEffect
+        }
         val hue = withContext(Dispatchers.Default) { bitmap.dominantHue() }
         if (ArtHueCache.size > 96) ArtHueCache.clear()
         ArtHueCache[url] = hue
         shown = hue
     }
     val target = shown?.tint(dark) ?: DesignColors.Surface
-    return animateColorAsState(target, tween(MusicoMotion.Backdrop), label = "artTint").value
+    return animateColorAsState(target, tween(MusicoMotion.Backdrop), label = "artTint")
 }
 
 /** Saturation-and-brightness-weighted hue histogram: the vivid part of the cover wins over its gray/black field. */

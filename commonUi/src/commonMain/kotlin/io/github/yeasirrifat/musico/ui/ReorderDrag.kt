@@ -103,8 +103,13 @@ internal fun rememberReorderDragState(
     onMove: (from: Int, to: Int) -> Unit,
 ): ReorderDragState {
     val currentOnMove by rememberUpdatedState(onMove)
-    val state = remember(listState, indexOffset) {
-        ReorderDragState(listState, indexOffset) { from, to -> currentOnMove(from, to) }
+    val haptics = rememberMusicoHaptics()
+    val state = remember(listState, indexOffset, haptics) {
+        ReorderDragState(listState, indexOffset) { from, to ->
+            // Each time the held row passes a neighbour it clicks into the new slot.
+            haptics.tick()
+            currentOnMove(from, to)
+        }
     }
     LaunchedEffect(state) {
         while (true) {

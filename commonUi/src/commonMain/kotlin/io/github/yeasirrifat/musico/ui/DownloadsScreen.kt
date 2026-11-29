@@ -1,5 +1,11 @@
 package io.github.yeasirrifat.musico.ui
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -593,6 +599,16 @@ private fun DownloadCard(
 ) {
     val c = downloadColors()
     val failed = task.state == DownloadState.FAILED
+    // A download that finishes while it is on screen ticks once. A card that simply comes into view already
+    // done (scrolled to, or the screen just opened) never does: it starts from its own state.
+    val haptics = rememberMusicoHaptics()
+    val lastState = remember { arrayOf(task.state) }
+    LaunchedEffect(task.state) {
+        val before = lastState[0]
+        lastState[0] = task.state
+        val wasRunning = before == DownloadState.PREPARING || before == DownloadState.DOWNLOADING || before == DownloadState.PROCESSING
+        if (wasRunning && task.state == DownloadState.COMPLETED) haptics.tick()
+    }
     val selectLabel = stringResource(Res.string.downloads_action_select)
     val selectionGesture = Modifier.multiSelectGesture(
         selecting = selecting,
@@ -605,14 +621,19 @@ private fun DownloadCard(
     )
     Surface(
         shape = RoundedCornerShape(MediaCardCorner),
-        color = (if (failed) c.dangerSoft else c.surface).let { base -> if (selected) selectedItemFill().compositeOver(base) else base },
-        border = BorderStroke(1.dp, if (failed) c.danger.copy(alpha = 0.4f) else c.border),
+        // Glass: a translucent fill (over the sheen below) and the glass rim; a failed card keeps its danger border.
+        color = (if (failed) c.dangerSoft else c.surface)
+            .let { base -> if (selected) selectedItemFill().compositeOver(base) else base }
+            .scaleAlpha(0.92f),
+        border = if (failed) BorderStroke(1.dp, c.danger.copy(alpha = 0.4f)) else glassBorder(),
         modifier = modifier.fillMaxWidth(),
     ) {
         // wrapContentHeight drops the row's min height, so the reported height is the content's own; the gesture
         // before it still spans the stretched card.
         Column(
-            selectionGesture.wrapContentHeight(Alignment.Top).onSizeChanged { onNaturalHeight(it.height) }.padding(CardPadding),
+            selectionGesture.wrapContentHeight(Alignment.Top).onSizeChanged { onNaturalHeight(it.height) }
+                .glassSheen(96.dp)
+                .padding(CardPadding),
             verticalArrangement = Arrangement.spacedBy(DesignSpacing.Space8),
         ) {
             // While selecting, the card's toggle merges the whole card into one checkbox stop instead.
@@ -836,11 +857,14 @@ private fun String.parentFolderUri(): String? =
 
 @Composable
 private fun DownloadBar(task: DownloadTask, c: DownloadColors) {
+    // Progress arrives in steps; the bar runs a steady line between them instead of hopping.
+    val glide: AnimationSpec<Float> = if (MusicoMotion.reduced) snap() else tween(ProgressGlideMs, easing = LinearEasing)
+    val shown by animateFloatAsState(task.progress ?: 0f, glide, label = "downloadProgress")
     if (task.state == DownloadState.PREPARING || task.progress == null) {
         LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = c.accent, trackColor = c.track)
     } else {
         LinearProgressIndicator(
-            progress = { task.progress!! },
+            progress = { shown },
             modifier = Modifier.fillMaxWidth(),
             color = if (task.state == DownloadState.PAUSED) c.inkMuted else c.accent,
             trackColor = c.track,
@@ -864,16 +888,22 @@ private fun StatusPill(task: DownloadTask, c: DownloadColors) {
         DownloadState.COMPLETED -> Triple(Res.string.downloads_state_done, c.successSoft, c.success)
         DownloadState.CANCELED -> Triple(Res.string.downloads_state_canceled, c.neutral, c.inkMuted)
     }
-    StatusChip(stringResource(label), bg, fg)
+    StatusChip(stringResource(label), bg, fg, pop = task.state == DownloadState.COMPLETED)
 }
 
+/** How long the progress bar takes to run to the next reported value. */
+private const val ProgressGlideMs = 500
+
 @Composable
-private fun StatusChip(label: String, container: Color, content: Color) {
-    Surface(shape = RoundedCornerShape(percent = 50), color = container) {
+private fun StatusChip(label: String, container: Color, content: Color, pop: Boolean = false) {
+    // The pill changes color with its state (queued, downloading, done) instead of cutting; done pops once.
+    val shownContainer by animateColorAsState(container, MusicoMotion.move(MusicoMotion.Standard), label = "statusContainer")
+    val shownContent by animateColorAsState(content, MusicoMotion.move(MusicoMotion.Standard), label = "statusContent")
+    Surface(modifier = Modifier.popOnChecked(pop), shape = RoundedCornerShape(percent = 50), color = shownContainer) {
         Text(
             label,
             style = MaterialTheme.typography.labelSmall,
-            color = content,
+            color = shownContent,
             modifier = Modifier.padding(horizontal = DesignSpacing.Space8, vertical = DesignSpacing.Space2),
         )
     }

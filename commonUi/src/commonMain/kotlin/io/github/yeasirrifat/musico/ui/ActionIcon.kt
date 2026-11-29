@@ -76,10 +76,19 @@ fun ToggleActionIcon(
     enabled: Boolean = true,
     onCheckedChange: (Boolean) -> Unit,
 ) {
+    val tick = rememberToggleTick()
     ActionIconBox(
         modifier,
         Modifier.a11yActionLabel(contentDescription)
-            .bounceToggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange),
+            .bounceToggleable(
+                value = checked,
+                enabled = enabled,
+                role = Role.Switch,
+                onValueChange = {
+                    tick()
+                    onCheckedChange(it)
+                },
+            ),
         hitSize,
     ) {
         Icon(icon, null, Modifier.size(iconSize).popOnChecked(checked), tint = tint.forEnabled(enabled))

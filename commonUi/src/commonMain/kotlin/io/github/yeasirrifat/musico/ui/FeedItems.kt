@@ -602,7 +602,9 @@ private fun TagPill(label: String, accent: String?, modifier: Modifier, onClick:
             // hard-cut the border's outer half against an aliased edge (the jagged look). Clip last, only
             // so the click ripple stays inside the pill.
             modifier = Modifier
-                .background(DesignColors.FieldPill, shape)
+                .background(DesignColors.FieldPill.copy(alpha = 0.90f), shape)
+                // Glass finish; a pill with an accent border keeps that rim and takes only the sheen.
+                .glassFinish(shape, withRim = accent == null)
                 .then(if (accent != null) Modifier.border(1.dp, border, shape) else Modifier)
                 .clip(shape)
                 .then(indication)

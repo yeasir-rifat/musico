@@ -1,5 +1,6 @@
 package io.github.yeasirrifat.musico.ui
 
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -17,10 +18,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -40,7 +44,16 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import io.github.yeasirrifat.musico.player.SkipSegment
+import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+
+/** How long the bar holds a chosen spot while waiting for playback to reach it, and how close counts as reached. */
+private const val GlideHoldMs = 700L
+private const val GlideCaughtUp = 0.02f
 
 /** Amber marks on the seek track — contrast against the orange fill, like the legacy skip overlay. */
 val DefaultSkipSegmentColor = Color(0xFFFFC107)
@@ -96,7 +109,14 @@ fun SlimSeekBar(
 ) {
     var widthPx by remember { mutableStateOf(0) }
     var dragging by remember { mutableStateOf<Float?>(null) }
-    val shown = (dragging ?: fraction).coerceIn(0f, 1f)
+    // After a tap or a release the bar holds the spot the finger chose until playback has caught up with the
+    // seek, so the thumb never hops back to the old position for a moment. A tap also glides there.
+    var gliding by remember { mutableStateOf(false) }
+    var glideValue by remember { mutableFloatStateOf(0f) }
+    val glideJob = remember { arrayOfNulls<Job>(1) }
+    val glideScope = rememberCoroutineScope()
+    val liveFraction = rememberUpdatedState(fraction)
+    val shown = (dragging ?: if (gliding) glideValue else fraction).coerceIn(0f, 1f)
     val buffered = bufferedFraction.coerceIn(0f, 1f)
     // While scrubbing the thumb swells and the track thickens, so the finger never hides what it is moving.
     val scrubbing = dragging != null
@@ -108,9 +128,24 @@ fun SlimSeekBar(
     val shownTrack by animateDpAsState(if (scrubbing) trackHeight + 2.dp else trackHeight, label = "seekTrack")
     val seek = rememberUpdatedState(onSeek)
     val scrub = rememberUpdatedState(onScrub)
+    val haptics = rememberMusicoHaptics()
+    // True while a scrub sits at either end of the bar, so reaching it ticks once instead of on every move.
+    val atEdge = remember { booleanArrayOf(false) }
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     // Pointer x is physical; the fill grows from the start edge.
     fun fractionAt(x: Float, width: Int) = ((if (rtl) width - x else x) / width).coerceIn(0f, 1f)
+    fun settleAt(target: Float, from: Float, glideIn: Boolean) {
+        glideJob[0]?.cancel()
+        // Set at once, not in the coroutine, so there is no frame showing the stale position in between.
+        glideValue = from
+        gliding = true
+        glideJob[0] = glideScope.launch {
+            if (glideIn) animate(from, target, animationSpec = MusicoMotion.move(MusicoMotion.Quick)) { v, _ -> glideValue = v }
+            glideValue = target
+            withTimeoutOrNull(GlideHoldMs) { snapshotFlow { liveFraction.value }.first { abs(it - target) < GlideCaughtUp } }
+            gliding = false
+        }
+    }
     val focus = remember { MutableInteractionSource() }
     val focused by focus.collectIsFocusedAsState()
     Box(
@@ -127,14 +162,24 @@ fun SlimSeekBar(
             .onSizeChanged { widthPx = it.width }
             .pointerInput(enabled, rtl) {
                 if (!enabled) return@pointerInput
-                detectTapGestures { offset -> seek.value(fractionAt(offset.x, size.width)) }
+                detectTapGestures { offset ->
+                    haptics.tick()
+                    val target = fractionAt(offset.x, size.width)
+                    val from = if (gliding) glideValue else liveFraction.value
+                    seek.value(target)
+                    settleAt(target, from, glideIn = true)
+                }
             }
             .pointerInput(enabled, rtl) {
                 if (!enabled) return@pointerInput
                 detectHorizontalDragGestures(
                     onDragStart = { offset ->
                         val f = fractionAt(offset.x, size.width)
+                        glideJob[0]?.cancel()
+                        gliding = false
                         dragging = f
+                        haptics.tick()
+                        atEdge[0] = f <= 0f || f >= 1f
                         scrub.value?.invoke(f)
                         VideoOverlayNative.scrubbing = true
                         VideoOverlayNative.show()
@@ -142,10 +187,16 @@ fun SlimSeekBar(
                     onHorizontalDrag = { change, _ ->
                         val f = fractionAt(change.position.x, size.width)
                         dragging = f
+                        val edge = f <= 0f || f >= 1f
+                        if (edge && !atEdge[0]) haptics.tick()
+                        atEdge[0] = edge
                         scrub.value?.invoke(f)
                     },
                     onDragEnd = {
-                        dragging?.let { seek.value(it) }
+                        dragging?.let {
+                            seek.value(it)
+                            settleAt(it, from = it, glideIn = false)
+                        }
                         dragging = null
                         scrub.value?.invoke(null)
                         VideoOverlayNative.scrubbing = false

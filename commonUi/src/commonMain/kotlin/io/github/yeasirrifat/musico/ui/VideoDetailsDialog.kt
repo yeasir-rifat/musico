@@ -17,7 +17,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -37,7 +36,6 @@ import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.ThumbDown
 import androidx.compose.material.icons.outlined.ThumbUp
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -541,7 +539,15 @@ private fun RatingPill(state: VideoDetailsState, details: YtVideoDetails) {
     val snackbar = LocalSnackbar.current
     val signIn = stringResource(Res.string.video_details_sign_in_to_rate)
     val canRate = details.rateTokens.isNotEmpty()
-    val tap = { status: String -> if (canRate) state.toggleRating(status) else snackbar(signIn) }
+    val haptics = rememberMusicoHaptics()
+    val tap = { status: String ->
+        if (canRate) {
+            haptics.tick()
+            state.toggleRating(status)
+        } else {
+            snackbar(signIn)
+        }
+    }
     val liked = state.likeStatus == YtVideoDetails.LIKE
     val disliked = state.likeStatus == YtVideoDetails.DISLIKE
     val ink = DesignColors.Ink
@@ -552,13 +558,13 @@ private fun RatingPill(state: VideoDetailsState, details: YtVideoDetails) {
         val likeCount = if (liked) details.likeCountLiked ?: details.likeCount else details.likeCount
         Row(
             Modifier
-                .toggleable(value = liked, role = Role.Checkbox) { tap(YtVideoDetails.LIKE) }
+                .bounceToggleable(value = liked, role = Role.Checkbox, pressedScale = 0.94f) { tap(YtVideoDetails.LIKE) }
                 .a11yActionLabel(listOfNotNull(stringResource(Res.string.video_details_like), likeCount).joinToString(", "))
                 .padding(horizontal = DesignSpacing.Space16, vertical = DesignSpacing.Space8),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(DesignSpacing.Space8),
         ) {
-            Icon(if (liked) Icons.Filled.ThumbUp else Icons.Outlined.ThumbUp, null, Modifier.size(18.dp), tint = ink)
+            Icon(if (liked) Icons.Filled.ThumbUp else Icons.Outlined.ThumbUp, null, Modifier.size(18.dp).popOnChecked(liked), tint = ink)
             likeCount?.let {
                 Text(
                     it,
@@ -570,11 +576,11 @@ private fun RatingPill(state: VideoDetailsState, details: YtVideoDetails) {
         Box(Modifier.size(width = 1.dp, height = 20.dp).background(DesignColors.Divider))
         Box(
             Modifier
-                .toggleable(value = disliked, role = Role.Checkbox) { tap(YtVideoDetails.DISLIKE) }
+                .bounceToggleable(value = disliked, role = Role.Checkbox, pressedScale = 0.94f) { tap(YtVideoDetails.DISLIKE) }
                 .a11yActionLabel(stringResource(Res.string.video_details_dislike))
                 .padding(horizontal = DesignSpacing.Space16, vertical = DesignSpacing.Space8),
         ) {
-            Icon(if (disliked) Icons.Filled.ThumbDown else Icons.Outlined.ThumbDown, null, Modifier.size(18.dp), tint = ink)
+            Icon(if (disliked) Icons.Filled.ThumbDown else Icons.Outlined.ThumbDown, null, Modifier.size(18.dp).popOnChecked(disliked), tint = ink)
         }
     }
 }
@@ -857,18 +863,25 @@ private fun DeleteCommentConfirm(state: VideoDetailsState) {
     val comment = state.pendingDelete ?: return
     val snackbar = LocalSnackbar.current
     val deleted = stringResource(Res.string.video_details_deleted)
-    AlertDialog(
-        onDismissRequest = { state.pendingDelete = null },
-        title = { Text(stringResource(Res.string.video_details_delete_title)) },
-        text = { Text(stringResource(Res.string.video_details_delete_message)) },
-        confirmButton = {
+    ElevatedBarDialog(
+        title = stringResource(Res.string.video_details_delete_title),
+        onDismiss = { state.pendingDelete = null },
+        canScrollBackward = false,
+        canScrollForward = false,
+        buttons = {
+            DialogSecondaryButton(stringResource(Res.string.dialog_cancel)) { state.pendingDelete = null }
             TextButton(onClick = {
                 state.pendingDelete = null
                 state.delete(comment) { snackbar(deleted) }
             }) { Text(stringResource(Res.string.video_details_delete), color = DesignColors.Accent) }
         },
-        dismissButton = { DialogSecondaryButton(stringResource(Res.string.dialog_cancel)) { state.pendingDelete = null } },
-    )
+    ) {
+        Text(
+            stringResource(Res.string.video_details_delete_message),
+            Modifier.fillMaxWidth().padding(horizontal = DesignSpacing.Space24, vertical = DesignSpacing.Space16),
+            style = androidx.compose.ui.text.TextStyle(fontSize = 14.sp, color = DesignColors.Ink, lineHeight = 20.sp),
+        )
+    }
 }
 
 /** Like (count) · dislike — toggles when signed in, else just the count — · creator heart · Reply
@@ -884,6 +897,7 @@ private fun CommentActions(state: VideoDetailsState, comment: YtComment, canRepl
     val replyable = canReply && comment.replyToken != null
     if (!canLike && !canDislike && count == null && !comment.hearted && !replyable) return
     val muted = DesignColors.InkSecondary
+    val haptics = rememberMusicoHaptics()
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(DesignSpacing.Space4)) {
         if (canLike || count != null) {
             Row(
@@ -891,7 +905,10 @@ private fun CommentActions(state: VideoDetailsState, comment: YtComment, canRepl
                     .clip(RoundedCornerShape(999.dp))
                     .then(
                         if (canLike) {
-                            Modifier.toggleable(value = liked, role = Role.Checkbox) { state.rateComment(comment, YtVideoDetails.LIKE) }
+                            Modifier.bounceToggleable(value = liked, role = Role.Checkbox, pressedScale = 0.94f) {
+                                haptics.tick()
+                                state.rateComment(comment, YtVideoDetails.LIKE)
+                            }
                         } else {
                             Modifier
                         },
@@ -904,7 +921,7 @@ private fun CommentActions(state: VideoDetailsState, comment: YtComment, canRepl
                 Icon(
                     if (liked) Icons.Filled.ThumbUp else Icons.Outlined.ThumbUp,
                     null,
-                    Modifier.size(14.dp),
+                    Modifier.size(14.dp).popOnChecked(liked),
                     tint = if (liked) DesignColors.Ink else muted,
                 )
                 count?.let {
@@ -916,14 +933,17 @@ private fun CommentActions(state: VideoDetailsState, comment: YtComment, canRepl
             Box(
                 Modifier
                     .clip(RoundedCornerShape(999.dp))
-                    .toggleable(value = disliked, role = Role.Checkbox) { state.rateComment(comment, YtVideoDetails.DISLIKE) }
+                    .bounceToggleable(value = disliked, role = Role.Checkbox, pressedScale = 0.94f) {
+                        haptics.tick()
+                        state.rateComment(comment, YtVideoDetails.DISLIKE)
+                    }
                     .a11yActionLabel(stringResource(Res.string.video_details_dislike))
                     .padding(DesignSpacing.Space4),
             ) {
                 Icon(
                     if (disliked) Icons.Filled.ThumbDown else Icons.Outlined.ThumbDown,
                     null,
-                    Modifier.size(14.dp),
+                    Modifier.size(14.dp).popOnChecked(disliked),
                     tint = if (disliked) DesignColors.Ink else muted,
                 )
             }

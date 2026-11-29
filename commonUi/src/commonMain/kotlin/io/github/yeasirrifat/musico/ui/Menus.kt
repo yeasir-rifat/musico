@@ -1,6 +1,5 @@
 package io.github.yeasirrifat.musico.ui
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
@@ -27,12 +26,12 @@ internal fun AppDropdownMenu(
     DropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismissRequest,
-        modifier = modifier,
+        modifier = modifier.glassSheen(72.dp),
         shape = MenuShape,
-        containerColor = DesignColors.SurfaceElevated,
+        containerColor = DesignColors.SurfaceElevated.copy(alpha = 0.93f),
         tonalElevation = 0.dp,
-        shadowElevation = 12.dp,
-        border = BorderStroke(0.5.dp, DesignColors.Divider),
+        shadowElevation = 8.dp,
+        border = glassBorder(),
         content = content,
     )
 }

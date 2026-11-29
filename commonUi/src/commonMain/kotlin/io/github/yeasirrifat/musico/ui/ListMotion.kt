@@ -20,12 +20,13 @@ private val GlideFade: FiniteAnimationSpec<Float> = spring(stiffness = Spring.St
 private val GlidePlacement: FiniteAnimationSpec<IntOffset> =
     spring(stiffness = Spring.StiffnessMediumLow, visibilityThreshold = IntOffset.VisibilityThreshold)
 
-/** [fadeIn] false for rows that already run their own entrance animation (the Discover feed). */
-internal fun LazyItemScope.glide(fadeIn: Boolean = true): Modifier {
+/** [fadeIn] false for rows that already run their own entrance animation (the Discover feed). [placement] false
+ *  for a row the user is holding, which positions itself under the finger. */
+internal fun LazyItemScope.glide(fadeIn: Boolean = true, placement: Boolean = true): Modifier {
     val off = MusicoMotion.reduced
     return Modifier.animateItem(
         fadeInSpec = if (fadeIn && !off) GlideFade else null,
-        placementSpec = if (off) null else GlidePlacement,
+        placementSpec = if (off || !placement) null else GlidePlacement,
         fadeOutSpec = if (off) null else GlideFade,
     )
 }

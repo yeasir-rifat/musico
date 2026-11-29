@@ -1,6 +1,5 @@
 package io.github.yeasirrifat.musico.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -121,8 +120,7 @@ internal fun SettingsCard(content: @Composable ColumnScope.() -> Unit) {
         Modifier
             .fillMaxWidth()
             .padding(horizontal = DesignSpacing.SettingsCardInset)
-            .clip(RoundedCornerShape(SettingsCardCorner))
-            .background(DesignColors.SettingsCard),
+            .glassSurface(RoundedCornerShape(SettingsCardCorner), DesignColors.SettingsCard, opacity = 0.92f, sheenHeight = 96.dp),
         content = content,
     )
 }
@@ -143,9 +141,10 @@ internal fun SettingsBarButton(icon: ImageVector, contentDescription: String, on
     Box(
         Modifier
             .size(44.dp)
+            // Clip first so the ripple stays round; the press spring scales the glass with the button.
             .clip(CircleShape)
-            .background(DesignColors.SettingsCard)
-            .clickable(role = Role.Button, onClick = onClick),
+            .bounceClickable(role = Role.Button, pressedScale = 0.92f, onClick = onClick)
+            .glassSurface(CircleShape, DesignColors.SettingsCard, opacity = 0.92f),
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, contentDescription, Modifier.size(24.dp), tint = DesignColors.Ink)

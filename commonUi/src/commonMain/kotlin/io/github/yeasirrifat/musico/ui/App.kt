@@ -62,6 +62,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
@@ -87,6 +88,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
@@ -102,7 +105,9 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -162,6 +167,7 @@ import io.github.yeasirrifat.musico.ui.resources.tab_music
 import io.github.yeasirrifat.musico.ui.resources.tab_recommended
 import io.github.yeasirrifat.musico.ui.resources.tab_top_tracks
 import io.github.yeasirrifat.musico.ui.resources.yt_playlist_sign_in
+import io.github.yeasirrifat.musico.ui.resources.ytmusic_bar_title
 import kmpcommon.log.Logger
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
@@ -323,6 +329,8 @@ private sealed interface AppLayer {
      *  closing it is completion — popLayer refreshes the session, then runs every caller's [retries]. */
     class Verify(val state: LoginWebViewState, val retries: MutableList<() -> Unit>) : AppLayer
 }
+
+private fun Any.isSearchLayer() = this is AppLayer.Search || this is AppLayer.LibrarySearch
 
 /** The layer's scope logger, the parent for anything opened on top of it (null = the root). */
 private val AppLayer.log: kmpcommon.log.Logger?
@@ -625,8 +633,16 @@ private fun AppRoot(
         }
         // What a SignInResolver caller resumes after the sign-in browser's gate passes.
         var afterSignIn by remember { mutableStateOf<(() -> Unit)?>(null) }
+        // Leaving a search page: drop focus and hide the keyboard NOW, so it closes alongside the page's exit
+        // animation instead of only after the page (and its focused field) has gone.
+        val leaveFocusManager = LocalFocusManager.current
+        val leaveKeyboard = LocalSoftwareKeyboardController.current
         val popLayer: () -> Unit = popLayer@{
             val top = layers.removeLastOrNull() ?: return@popLayer
+            if (top is AppLayer.Search || top is AppLayer.LibrarySearch) {
+                leaveFocusManager.clearFocus()
+                leaveKeyboard?.hide()
+            }
             when (top) {
                 is AppLayer.Search -> top.session.close()
                 is AppLayer.Playlist -> top.session.close()
@@ -921,7 +937,7 @@ private fun AppRoot(
         // like the mini player and the notification/status area above it, instead of staying black.
         val chromeAccent = if (section == AppSection.YtMusic && layers.isEmpty()) {
             val art = queue.currentItem?.displayThumbnailUrl
-            val tint = rememberArtTint(art)
+            val tint by rememberArtTint(art)
             // Nothing playing: a YouTube-red wash, so the top still carries a gradient rather than plain black.
             if (art != null) tint else if (DesignColors.isDark) Color.hsv(0f, 0.75f, 0.34f) else Color.hsv(0f, 0.12f, 0.97f)
         } else {
@@ -1138,19 +1154,23 @@ private fun AppRoot(
                                                     }
                                                 },
                                             ) {
-                                                if (section == AppSection.YtMusic) {
-                                                    YtMusicAppBar(
-                                                        account = account,
-                                                        onProfile = { if (!railWindow) scope.launch { drawer.open() } },
-                                                        onMenu = if (railWindow) null else { { scope.launch { drawer.open() } } },
-                                                    )
-                                                } else DesignAppBar(
+                                                val music = section == AppSection.YtMusic
+                                                SectionAppBar(
                                                     // YouTube shows its brand icon + name; the active
                                                     // inner tab (Home, Music, ...) is already marked by the tab row.
-                                                    title = stringResource(section.label),
-                                                    titleIcon = if (section.hasBrandIcon) section.icon else null,
+                                                    brand = BarBrand(
+                                                        icon = if (section.hasBrandIcon) section.icon else null,
+                                                        name = stringResource(if (music) Res.string.ytmusic_bar_title else section.label),
+                                                        music = music,
+                                                    ),
                                                     onMenu = if (railWindow) null else { { scope.launch { drawer.open() } } },
                                                     onSearch = sectionSearch,
+                                                    profile = {
+                                                        YtMusicProfileButton(
+                                                            account = account,
+                                                            onProfile = { if (!railWindow) scope.launch { drawer.open() } },
+                                                        )
+                                                    },
                                                     // Inline tabs sit right after the title, so the slot
                                                     // reserves the widest tab label — the tabs must not
                                                     // shift when switching tabs re-titles the bar.
@@ -1183,6 +1203,8 @@ private fun AppRoot(
                                         Modifier.fillMaxSize(),
                                         transitionSpec = {
                                             when {
+                                                targetState.isSearchLayer() && !popping -> MusicoMotion.searchOpen()
+                                                popping && initialState.isSearchLayer() -> MusicoMotion.searchClose()
                                                 pushing -> MusicoMotion.pagePush()
                                                 popping -> MusicoMotion.pagePop()
                                                 else -> MusicoMotion.sectionSwap()
@@ -1337,6 +1359,10 @@ private fun AppRoot(
                                 }
                                 // [visible] false (search / a detail page is open): the bar folds away and fades instead of
                                 // vanishing, so the mini player and the content glide down rather than jump.
+                                // The content the floating bars blur. Only where the bars actually float over it: the
+                                // desktop layout stacks them below the content, so there they keep the flat glass.
+                                val hazeState = rememberHazeState()
+                                val barHaze = if (desktopLayoutHole) null else hazeState
                                 val musicBar: @Composable (Boolean) -> Unit = { visible ->
                                     DisposableEffect(Unit) { onDispose { ytNavHeightPx = 0 } }
                                     androidx.compose.animation.AnimatedVisibility(
@@ -1356,6 +1382,7 @@ private fun AppRoot(
                                             onHome = { ytMusicTab.value = YtMusicTab.Home },
                                             onSearch = openMusicSearch,
                                             onLibrary = { ytMusicTab.value = YtMusicTab.Library },
+                                            haze = barHaze,
                                         )
                                     }
                                 }
@@ -1367,6 +1394,7 @@ private fun AppRoot(
                                         onExpand = { graph.pip.nowPlayingOpen.value = true },
                                         modifier = mod.onSizeChanged { miniHeightPx = it.height },
                                         rise = sheetRise,
+                                        haze = barHaze,
                                     )
                                 }
                                 if (desktopLayoutHole) {
@@ -1388,7 +1416,7 @@ private fun AppRoot(
                                     val contentEndsAboveMini = rememberTouchExplorationEnabled()
                                     Box(Modifier.fillMaxSize().onSizeChanged { sheetRise.heightPx = it.height.toFloat() }) {
                                         Column(
-                                            Modifier.fillMaxSize().padding(padding)
+                                            Modifier.fillMaxSize().hazeSource(hazeState).padding(padding)
                                                 .padding(bottom = if (contentEndsAboveMini) miniInset else 0.dp),
                                         ) {
                                             CompositionLocalProvider(
@@ -1489,8 +1517,25 @@ private fun SwipeableSnackbar(data: SnackbarData) {
         LaunchedEffect(swipeState.currentValue) {
             if (swipeState.currentValue != SwipeToDismissBoxValue.Settled) data.dismiss()
         }
-        SwipeToDismissBox(swipeState, backgroundContent = {}) { Snackbar(data) }
+        SwipeToDismissBox(swipeState, backgroundContent = {}) { GlassSnackbar(data) }
     }
+}
+
+/** The snackbar as a glass panel: the elevated tone at 94% under a sheen and the rim, in place of the inverse-colour chip. */
+@Composable
+private fun GlassSnackbar(data: SnackbarData) {
+    val shape = RoundedCornerShape(16.dp)
+    val visuals = data.visuals
+    Snackbar(
+        // The Snackbar's own container is transparent: the glass is painted by the modifier, inside the 12dp margin.
+        modifier = Modifier.padding(12.dp).glassSurface(shape, DesignColors.SurfaceElevated, opacity = 0.94f),
+        action = visuals.actionLabel?.let { label ->
+            { TextButton(onClick = data::performAction) { Text(label, color = DesignColors.AccentText) } }
+        },
+        shape = shape,
+        containerColor = Color.Transparent,
+        contentColor = DesignColors.Ink,
+    ) { Text(visuals.message) }
 }
 
 /** Discover's five feed tabs (design §1). Home and Music have anonymous backing feeds;

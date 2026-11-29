@@ -426,9 +426,6 @@ class AppGraph(
         }
     }
 
-    /** Fullscreen only: stretch the picture to the hole. Mini / Now Playing always fit. */
-    val videoFillScreen = mutableStateOf(false)
-
     /** Fullscreen only: how the video follows the phone's rotation, regardless of the system lock. */
     val videoRotation = mutableStateOf(VideoRotation.Free)
 

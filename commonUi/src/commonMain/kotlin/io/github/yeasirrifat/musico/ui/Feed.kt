@@ -1,6 +1,10 @@
 package io.github.yeasirrifat.musico.ui
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -395,7 +399,18 @@ fun FeedList(
     val refreshing = (state as? Pager.State.Ready)?.let { it.refreshing && it.reloadingChipToken == null } == true
     val entrance = remember(pager) { FeedEntrance() }
     PullToRefreshFeed(refreshing = refreshing, onRefresh = reload) {
-        when (val s = state) {
+        // Loading, failed, empty and loaded are four different pages. Moving between them fades, so the
+        // skeleton dissolves under the first cards instead of vanishing before they have risen in. Inside
+        // "loaded" (a chip tap, a reload that keeps the list, load more) the key stays the same and nothing moves.
+        AnimatedContent(
+            targetState = state,
+            transitionSpec = {
+                fadeIn(MusicoMotion.enter(MusicoMotion.Standard)) togetherWith fadeOut(MusicoMotion.exit(MusicoMotion.Quick))
+            },
+            contentKey = { it.pageKind() },
+            label = "feedPage",
+        ) { page ->
+        when (val s = page) {
             is Pager.State.Loading -> {
                 // Arm the cards' entrance for the content this load brings.
                 SideEffect { entrance.armed = true }
@@ -442,7 +457,15 @@ fun FeedList(
                 }
             }
         }
+        }
     }
+}
+
+/** Which page a feed state shows, for [AnimatedContent]: states of the same page share a key and never cross-fade. */
+private fun Pager.State.pageKind(): Int = when (this) {
+    is Pager.State.Loading -> 0
+    is Pager.State.Failed -> 1
+    is Pager.State.Ready -> if (sections.all { it.items.isEmpty() }) 2 else 3
 }
 
 /** Leads an empty feed's actions, for a surface whose emptiness a reload rarely fixes; reload stays
@@ -460,7 +483,15 @@ private fun PullToRefreshFeed(refreshing: Boolean, onRefresh: () -> Unit, conten
         content()
         return
     }
-    PullToRefreshBox(isRefreshing = refreshing, onRefresh = onRefresh) {
+    val haptics = rememberMusicoHaptics()
+    PullToRefreshBox(
+        isRefreshing = refreshing,
+        onRefresh = {
+            // The pull has gone far enough: a tick says the refresh has started.
+            haptics.tick()
+            onRefresh()
+        },
+    ) {
         content()
     }
 }
@@ -1085,7 +1116,7 @@ fun FeedChip(
         transparentUnselected -> if (selected) Color.White else Color.Transparent
         whiteStyle -> if (selected) Color.Black else Color.White
         selected -> DesignColors.InkStrong
-        else -> DesignColors.FieldPill
+        else -> DesignColors.FieldPill.copy(alpha = 0.80f)
     }
     val contentColor by animateColorAsState(contentTarget, chipMotion, label = "chipContent")
     val chipColor by animateColorAsState(chipTarget, chipMotion, label = "chipFill")
@@ -1095,6 +1126,7 @@ fun FeedChip(
             Modifier
                 .clip(shape)
                 .background(chipColor)
+                .glassFinish(shape)
                 .then(indication)
                 .chipPadding(),
             verticalAlignment = Alignment.CenterVertically,

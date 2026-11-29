@@ -55,7 +55,11 @@ import kotlinx.coroutines.launch
  * grows. [SeekPulseOverlay] draws the feedback.
  */
 @Stable
-internal class SeekPulse(private val scope: CoroutineScope, private val onSeek: (forward: Boolean) -> Unit) {
+internal class SeekPulse(
+    private val scope: CoroutineScope,
+    private val onTick: () -> Unit,
+    private val onSeek: (forward: Boolean) -> Unit,
+) {
     var forward by mutableStateOf(true)
         private set
     var taps by mutableIntStateOf(0)
@@ -69,6 +73,7 @@ internal class SeekPulse(private val scope: CoroutineScope, private val onSeek: 
     fun fire(toForward: Boolean) {
         taps = if (active && forward == toForward) taps + 1 else 1
         forward = toForward
+        onTick()
         onSeek(toForward)
         hide?.cancel()
         hide = scope.launch {
@@ -88,7 +93,8 @@ internal class SeekPulse(private val scope: CoroutineScope, private val onSeek: 
 internal fun rememberSeekPulse(onSeek: (forward: Boolean) -> Unit): SeekPulse {
     val scope = rememberCoroutineScope()
     val latest by rememberUpdatedState(onSeek)
-    return remember(scope) { SeekPulse(scope) { latest(it) } }
+    val haptics = rememberMusicoHaptics()
+    return remember(scope, haptics) { SeekPulse(scope, haptics::tick) { latest(it) } }
 }
 
 /** Single tap runs [onTap] (or keeps seeking while a pulse shows); a double tap seeks by the half that was hit. */
@@ -152,6 +158,7 @@ internal fun Modifier.swipeUpToExpand(
 ): Modifier {
     if (!enabled) return this
     val expand by rememberUpdatedState(onExpand)
+    val haptics = rememberMusicoHaptics()
     return pointerInput(Unit) {
         val threshold = thresholdDp.dp.toPx()
         awaitEachGesture {
@@ -168,6 +175,7 @@ internal fun Modifier.swipeUpToExpand(
                 dy += delta.y
                 if (!fired && dy < -threshold && abs(dy) > abs(dx) * 1.5f) {
                     fired = true
+                    haptics.tick()
                     expand()
                 }
             }
@@ -203,10 +211,13 @@ class SheetRise {
 internal fun Modifier.dragUpToExpand(rise: SheetRise, onStart: () -> Unit, enabled: Boolean = true): Modifier {
     if (!enabled) return this
     val start by rememberUpdatedState(onStart)
+    val haptics = rememberMusicoHaptics()
     return pointerInput(rise) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
             val tracker = VelocityTracker()
+            // True while the sheet is past the point where letting go opens it: a tick each way, like a detent.
+            var armed = false
             tracker.addPosition(down.uptimeMillis, down.position)
             var dx = 0f
             var dy = 0f
@@ -228,12 +239,17 @@ internal fun Modifier.dragUpToExpand(rise: SheetRise, onStart: () -> Unit, enabl
                 if (driving) {
                     change.consume()
                     rise.fraction = (-dy / rise.heightPx.coerceAtLeast(1f)).coerceIn(0f, 1f)
+                    val past = rise.fraction > RiseOpenFraction
+                    if (past != armed) {
+                        armed = past
+                        haptics.tick()
+                    }
                 }
             }
             if (driving) {
                 val flick = tracker.calculateVelocity().y < -900f
                 rise.dragging = false
-                rise.verdict = rise.fraction > 0.22f || flick
+                rise.verdict = rise.fraction > RiseOpenFraction || flick
             }
         }
     }
@@ -257,6 +273,7 @@ internal fun Modifier.swipeToSkip(
     val commit = with(density) { 72.dp.toPx() }
     val next by rememberUpdatedState(onNext)
     val previous by rememberUpdatedState(onPrevious)
+    val haptics = rememberMusicoHaptics()
     return this
         .graphicsLayer {
             translationX = offset.value
@@ -268,6 +285,8 @@ internal fun Modifier.swipeToSkip(
                 var dx = 0f
                 var dy = 0f
                 var dragging = false
+                // True while the row is past the point where letting go skips: a tick each way, like a detent.
+                var armed = false
                 while (true) {
                     val event = awaitPointerEvent(PointerEventPass.Main)
                     val change = event.changes.firstOrNull { it.id == down.id } ?: break
@@ -279,6 +298,11 @@ internal fun Modifier.swipeToSkip(
                     if (dragging) {
                         change.consume()
                         scope.launch { offset.snapTo(rubber(dx, commit)) }
+                        val past = abs(dx) >= commit
+                        if (past != armed) {
+                            armed = past
+                            haptics.tick()
+                        }
                     } else if (abs(dy) > viewConfiguration.touchSlop && abs(dy) > abs(dx)) {
                         break
                     }
@@ -294,6 +318,9 @@ internal fun Modifier.swipeToSkip(
             }
         }
 }
+
+/** How far (as a fraction of the screen) the player sheet must be pulled up for a release to open it. */
+private const val RiseOpenFraction = 0.22f
 
 private fun rubber(dx: Float, commit: Float): Float = dx * (1f - 0.35f * (abs(dx) / (abs(dx) + commit * 3f)))
 

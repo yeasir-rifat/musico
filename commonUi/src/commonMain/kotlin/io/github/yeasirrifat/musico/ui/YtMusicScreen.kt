@@ -8,11 +8,9 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -28,15 +26,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Menu
-import io.github.yeasirrifat.musico.ui.resources.cd_menu
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Text
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import io.github.yeasirrifat.musico.ui.resources.cd_search
@@ -56,10 +51,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import dev.chrisbanes.haze.HazeState
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.yeasirrifat.musico.dynamicengine.yt.YtFeedItem
@@ -353,32 +350,15 @@ internal fun PlayPill(icon: ImageVector, label: String, filled: Boolean, modifie
 }
 
 
-/**
- * YouTube Music's home header: the logo and "Music" wordmark, then the bell and the account photo. It sits
- * bare over the shell's tinted top gradient (no bar surface of its own).
- */
+/** YouTube Music's account photo, the trailing button of its [SectionAppBar]: it opens the profile (the drawer on phones). */
 @Composable
-internal fun YtMusicAppBar(
+internal fun YtMusicProfileButton(
     account: io.github.yeasirrifat.musico.dynamicengine.yt.YtAccountInfo?,
     onProfile: () -> Unit,
-    /** Opens the navigation drawer; null (rail layouts) shows no menu button. */
-    onMenu: (() -> Unit)? = null,
 ) {
-    AppBarRow {
-        if (onMenu != null) {
-            ActionIcon(Icons.Default.Menu, stringResource(Res.string.cd_menu), tint = DesignColors.InkStrong, onClick = onMenu)
-        } else {
-            Spacer(Modifier.width(4.dp))
-        }
-        Icon(YoutubeMusicBrandIcon, null, Modifier.size(32.dp), tint = Color.Unspecified)
-        Text(
-            "Music",
-            style = TextStyle(fontSize = 24.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1).sp, color = DesignColors.InkStrong),
-            maxLines = 1,
-            modifier = Modifier.weight(1f).semantics { heading() },
-        )
+    Row(verticalAlignment = Alignment.CenterVertically) {
         Box(
-            Modifier.size(32.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onProfile),
+            Modifier.size(32.dp).clip(CircleShape).bounceClickable(role = Role.Button, pressedScale = 0.9f, onClick = onProfile),
             contentAlignment = Alignment.Center,
         ) {
             val thumbs = account?.thumbs.orEmpty()
@@ -403,9 +383,17 @@ internal fun YtMusicBottomBar(
     onSearch: () -> Unit,
     onLibrary: () -> Unit,
     modifier: Modifier = Modifier,
+    /** The blur source behind the bar: given, the capsule really blurs the content scrolling under it. */
+    haze: HazeState? = null,
 ) {
+    // A floating capsule like the mini player above it: inset from the screen edges, with a soft shadow.
+    val capsule = RoundedCornerShape(percent = 50)
     Row(
-        modifier.fillMaxWidth().background(DesignColors.Surface),
+        modifier
+            .fillMaxWidth()
+            .padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 8.dp)
+            .shadow(6.dp, capsule, clip = false)
+            .liquidGlass(capsule, { DesignColors.Surface }, opacity = 0.86f, haze = haze),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         BottomBarItem(Icons.Filled.Home, Icons.Outlined.Home, stringResource(Res.string.ytmusic_tab_home), tab == YtMusicTab.Home, onHome)
@@ -426,19 +414,28 @@ private fun RowScope.BottomBarItem(
 ) {
     // Every size here is fixed, whatever is selected: the filled and outline glyphs, and the bold and regular
     // label (different font files, so different line metrics), must not nudge the icon when the page changes.
-    val tint by animateColorAsState(if (selected) DesignColors.InkStrong else DesignColors.InkMuted, label = "navTint")
+    val tint by animateColorAsState(
+        if (selected) DesignColors.InkStrong else DesignColors.InkMuted,
+        MusicoMotion.move(MusicoMotion.Quick),
+        label = "navTint",
+    )
+    val haptics = rememberMusicoHaptics()
     Column(
         Modifier
             .weight(1f)
             .height(56.dp)
-            .clickable(role = Role.Tab, onClick = onClick)
+            .bounceClickable(role = Role.Tab, pressedScale = 0.92f) {
+                if (!selected) haptics.tick()
+                onClick()
+            }
             .semantics { this.selected = selected },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
         // One Icon, swapped in place: a Crossfade/AnimatedContent re-measures and re-places the glyph while the
         // two states overlap, which read as the icon hopping when the page changed. The tint still animates.
-        Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) {
+        // The pop is a layer scale, not a layout change, so the glyph still never hops.
+        Box(Modifier.size(28.dp).popOnChecked(selected), contentAlignment = Alignment.Center) {
             Icon(if (selected) selectedIcon else icon, null, Modifier.size(28.dp), tint = tint)
         }
         Box(Modifier.height(16.dp), contentAlignment = Alignment.Center) {

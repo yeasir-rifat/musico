@@ -11,6 +11,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideInVertically
@@ -18,6 +19,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.unit.IntOffset
 
 /**
@@ -114,6 +116,23 @@ object MusicoMotion {
         val outgoing = slideOutHorizontally(exit<IntOffset>(Quick)) { (it * 0.14f).toInt() } + fadeOut(exit<Float>(Quick))
         return (fadeIn(enter<Float>(Standard)) togetherWith outgoing).apply { targetContentZIndex = -1f }
     }
+
+    /** The search page opening: it fades up from slightly smaller, hanging from the top edge where its pill grows. */
+    fun searchOpen(): ContentTransform {
+        val incoming = fadeIn(enter<Float>(Standard)) +
+            scaleIn(enter<Float>(Standard), initialScale = if (reduced) 1f else 0.96f, transformOrigin = TransformOrigin(0.5f, 0f))
+        return (incoming togetherWith fadeOut(exit<Float>(Instant))).apply { targetContentZIndex = 1f }
+    }
+
+    /** The search page closing: it shrinks a little toward the top edge while fading, over the page under it. */
+    fun searchClose(): ContentTransform {
+        val outgoing = fadeOut(exit<Float>(Quick)) +
+            scaleOut(exit<Float>(Quick), targetScale = if (reduced) 1f else 0.96f, transformOrigin = TransformOrigin(0.5f, 0f))
+        return (fadeIn(enter<Float>(Standard)) togetherWith outgoing).apply { targetContentZIndex = -1f }
+    }
+
+    /** One pane of a list replaced by another in place (search history, suggestions, empty): the old one clears, the new one fades up. */
+    fun paneSwap(): ContentTransform = fadeIn(enter<Float>(Standard)) togetherWith fadeOut(exit<Float>(Quick))
 
     /** Switching between top-level sections: the old one clears quickly, the new one eases up from slightly smaller. */
     fun sectionSwap(): ContentTransform {
