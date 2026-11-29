@@ -388,12 +388,14 @@ internal fun YtMusicBottomBar(
 ) {
     // A floating capsule like the mini player above it: inset from the screen edges, with a soft shadow.
     val capsule = RoundedCornerShape(percent = 50)
+    // DesignColors is a @Composable getter, so read it here and hand the draw-time lambda the plain Color.
+    val barTone = DesignColors.Surface
     Row(
         modifier
             .fillMaxWidth()
             .padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 8.dp)
             .shadow(6.dp, capsule, clip = false)
-            .liquidGlass(capsule, { DesignColors.Surface }, opacity = 0.86f, haze = haze),
+            .liquidGlass(capsule, { barTone }, opacity = 0.86f, haze = haze),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         BottomBarItem(Icons.Filled.Home, Icons.Outlined.Home, stringResource(Res.string.ytmusic_tab_home), tab == YtMusicTab.Home, onHome)
