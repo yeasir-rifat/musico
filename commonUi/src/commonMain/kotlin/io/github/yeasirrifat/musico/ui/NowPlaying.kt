@@ -354,7 +354,7 @@ fun MiniPlayer(
                 .pressScale(capsuleSource, 0.985f)
                 .padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 8.dp)
                 .shadow(6.dp, capsule, clip = false)
-                .liquidGlass(capsule, miniTone, opacity = 0.84f, haze = haze),
+                .liquidGlass(capsule, miniTone, opacity = 0.84f, haze = haze, flow = status.showsPause()),
         ) {
             Row(
                 modifier = Modifier

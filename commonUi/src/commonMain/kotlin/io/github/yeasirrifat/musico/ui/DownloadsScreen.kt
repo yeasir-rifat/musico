@@ -336,7 +336,7 @@ fun DownloadsScreen(graph: AppGraph, coordinator: PlaybackCoordinator) {
             contentPadding = PaddingValues(
                 start = DesignSpacing.MarginCompact,
                 end = DesignSpacing.MarginCompact,
-                top = DesignSpacing.Space8,
+                top = DesignSpacing.Space8 + LocalTopBarInset.current,
                 bottom = FabClearance + LocalMiniPlayerInset.current, // so the last card isn't hidden behind the FAB
             ),
             horizontalArrangement = Arrangement.spacedBy(DesignSpacing.Gutter),

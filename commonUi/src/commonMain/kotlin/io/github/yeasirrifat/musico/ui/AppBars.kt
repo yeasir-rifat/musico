@@ -262,7 +262,11 @@ private val BarSheenHeight = 40.dp
  *  continues directly below (e.g. the Library bar with the tab row beneath it) and should cast the
  *  single shadow itself. */
 @Composable
-internal fun ElevatedBarColumn(bottomShadow: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
+internal fun ElevatedBarColumn(
+    bottomShadow: Boolean = true,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     val elevated = LocalScrollHost.current?.scrolled == true
     // The shadow is PAINTED (a gradient scrim below the bar), not Modifier.shadow — that blur is
     // swallowed in the Scaffold topBar slot. The stops approximate the 6dp elevation blur the
@@ -270,8 +274,11 @@ internal fun ElevatedBarColumn(bottomShadow: Boolean = true, content: @Composabl
     // app reads identically.
     val shadowAlpha by animateFloatAsState(if (elevated && bottomShadow) 1f else 0f)
     val tone = chromeTone(elevated)
+    // Real glass only once the screen has scrolled under the bar: at rest nothing sits behind it to blur.
+    val haze = LocalGlassHaze.current
+    val glass = LocalTopBarGlass.current && haze != null && elevated
     Column(
-        Modifier
+        modifier
             .zIndex(1f)
             .drawBehind {
                 if (shadowAlpha > 0f) {
@@ -289,7 +296,9 @@ internal fun ElevatedBarColumn(bottomShadow: Boolean = true, content: @Composabl
             }
             // Glass: a translucent tone, then a hairline along the bottom edge that fades in with the lift (and so
             // never shows on a bar another surface continues below: that one has no shadow either).
-            .background(tone.scaleAlpha(BarGlassOpacity))
+            .then(
+                if (glass) Modifier.glassBackdrop(haze, tone, GlassTier.Chrome) else Modifier.background(tone.scaleAlpha(BarGlassOpacity)),
+            )
             // The same sheen the floating bars wear, falling from the top edge, so the bar reads as one glass family.
             .glassSheen(BarSheenHeight)
             .glassBottomEdge { shadowAlpha },

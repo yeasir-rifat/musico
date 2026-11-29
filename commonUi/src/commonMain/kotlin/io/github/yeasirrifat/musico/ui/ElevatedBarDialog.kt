@@ -82,7 +82,10 @@ fun ElevatedBarDialog(
     // 0x1F) reads too strongly against the near-black body, so use the gentler SurfaceDim step there
     // (the divider + scroll shadow still delineate the bars); light keeps the usual elevated grey.
     // Glass: the bars are translucent over the sheen, so the dialog reads as one lit pane.
-    val barColor = (if (DesignColors.isDark) DesignColors.SurfaceDim else DesignColors.SurfaceElevated).copy(alpha = 0.78f)
+    // Over the blurred, dimmed shell (see glassOverlayBackdrop) the whole pane can be far more see-through.
+    val panelOpacity = glassOverlayOpacity(solid = 0.94f)
+    val barColor = (if (DesignColors.isDark) DesignColors.SurfaceDim else DesignColors.SurfaceElevated)
+        .copy(alpha = if (panelOpacity < 0.94f) 0.55f else 0.78f)
     val wide = maxWidth > 560.dp
     // Dialog, not BasicAlertDialog: that one clamps its content to 560dp whatever the properties.
     val properties = if (wide) {
@@ -91,6 +94,8 @@ fun ElevatedBarDialog(
         DialogProperties(usePlatformDefaultWidth = true, dismissOnClickOutside = dismissOnClickOutside)
     }
     Dialog(onDismissRequest = onDismiss, properties = properties) {
+        // The dialog is its own window, so Haze cannot see behind it: the shell blurs and dims while it is open.
+        GlassOverlayPresence()
         // Measured inside the Dialog: its constraints are the window. Outside, a caller in a scrolling
         // column has no height bound at all.
         BoxWithConstraints(if (wide) Modifier.safeDrawingPadding() else Modifier) {
@@ -111,7 +116,7 @@ fun ElevatedBarDialog(
             LaunchedEffect(Unit) { titleFocus.requestFocus() }
             Surface(
                 shape = RoundedCornerShape(20.dp),
-                color = DesignColors.Surface.copy(alpha = 0.94f),
+                color = DesignColors.Surface.copy(alpha = panelOpacity),
                 border = glassBorder(),
                 modifier = Modifier
                     .then(if (wide) Modifier.padding(horizontal = 24.dp) else Modifier)

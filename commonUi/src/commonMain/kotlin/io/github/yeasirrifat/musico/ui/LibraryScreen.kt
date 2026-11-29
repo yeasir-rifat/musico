@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -64,6 +65,7 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -77,6 +79,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -385,10 +388,16 @@ fun LibraryScreen(graph: AppGraph, coordinator: PlaybackCoordinator) {
             val tabStateHolder = rememberSaveableStateHolder()
             // Live swipe progress (−1..1) so the underline tracks the drag, not just the commit.
             var tabDrag by remember { mutableFloatStateOf(0f) }
-            Column(Modifier.fillMaxSize()) {
-                // The tab row is pinned under the app bar and elevates with it (one continuous
-                // surface); each tab's sort/breadcrumb scroll away with the content below.
-                ElevatedBarColumn {
+            // Under a glass app bar the screen scrolls UNDER both bars (the shell's and this tab row): the tab row floats
+            // over the content, and the tabs pad their lists by the two bars' height. Otherwise it is the usual stack.
+            val glassBars = LocalTopBarGlass.current
+            val shellBarInset = LocalTopBarInset.current
+            var tabBarHeightPx by remember { mutableIntStateOf(0) }
+            val tabBarHeight = with(androidx.compose.ui.platform.LocalDensity.current) { tabBarHeightPx.toDp() }
+            // The tab row is pinned under the app bar and elevates with it (one continuous
+            // surface); each tab's sort/breadcrumb scroll away with the content below.
+            val tabBar: @Composable (Modifier) -> Unit = { barModifier ->
+                ElevatedBarColumn(modifier = barModifier) {
                     if (selectingSongs) {
                         val canDelete = LocalSongActions.current?.canDelete == true
                         SongSelectionBar(
@@ -414,7 +423,8 @@ fun LibraryScreen(graph: AppGraph, coordinator: PlaybackCoordinator) {
                     }
                     HorizontalDivider(color = DesignColors.Divider)
                 }
-                Box(Modifier.weight(1f)) {
+            }
+            val tabsBody: @Composable BoxScope.() -> Unit = {
                     CompositionLocalProvider(LocalLibraryReveal provides reveal) {
                         val openDrawer = LocalOpenNavDrawer.current
                         SwipeTabSwitcher(
@@ -512,7 +522,19 @@ fun LibraryScreen(graph: AppGraph, coordinator: PlaybackCoordinator) {
                             }
                         }
                     }
-                    ScanProgressLine(scanController, Modifier.align(Alignment.TopCenter))
+                    ScanProgressLine(scanController, Modifier.align(Alignment.TopCenter).padding(top = LocalTopBarInset.current))
+            }
+            if (glassBars) {
+                Box(Modifier.fillMaxSize()) {
+                    Box(Modifier.fillMaxSize()) {
+                        CompositionLocalProvider(LocalTopBarInset provides shellBarInset + tabBarHeight) { tabsBody() }
+                    }
+                    tabBar(Modifier.fillMaxWidth().padding(top = shellBarInset).onSizeChanged { tabBarHeightPx = it.height })
+                }
+            } else {
+                Column(Modifier.fillMaxSize()) {
+                    tabBar(Modifier)
+                    Box(Modifier.weight(1f)) { tabsBody() }
                 }
             }
         }
@@ -712,12 +734,14 @@ private fun FoldersTab(
         if (path.isEmpty() && children.isEmpty() && items.isEmpty()) {
             EmptyLibrary(scan, scanController)
         } else if (children.isEmpty() && items.isEmpty()) {
-            header()
-            Text(
-                stringResource(Res.string.library_empty_folder),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(16.dp),
-            )
+            Column(Modifier.padding(top = LocalTopBarInset.current)) {
+                header()
+                Text(
+                    stringResource(Res.string.library_empty_folder),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(16.dp),
+                )
+            }
         } else {
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 // Large screens: folders as an album-card grid (max-width cards), this folder's songs
@@ -742,7 +766,7 @@ private fun FoldersTab(
                     LazyVerticalGrid(
                         columns = GridCells.Fixed(columns),
                         modifier = Modifier.fillMaxSize().itemList(),
-                        contentPadding = PaddingValues(start = LibraryGridPadding, end = LibraryGridPadding, top = 4.dp, bottom = 4.dp + LocalMiniPlayerInset.current),
+                        contentPadding = PaddingValues(start = LibraryGridPadding, end = LibraryGridPadding, top = 4.dp + LocalTopBarInset.current, bottom = 4.dp + LocalMiniPlayerInset.current),
                         state = folderGridState,
                     ) {
                         item(span = { GridItemSpan(maxLineSpan) }) { Box(Modifier.bleedGridPadding()) { header() } }
@@ -780,7 +804,7 @@ private fun FoldersTab(
                         }
                     }
                 } else {
-                    LazyColumn(Modifier.fillMaxSize().itemList(), state = folderListState, contentPadding = PaddingValues(bottom = LocalMiniPlayerInset.current)) {
+                    LazyColumn(Modifier.fillMaxSize().itemList(), state = folderListState, contentPadding = PaddingValues(top = LocalTopBarInset.current, bottom = LocalMiniPlayerInset.current)) {
                         item { header() }
                         items(sortedFolders, key = { "b${it.id}" }) { bucket ->
                             Glide {
@@ -1367,7 +1391,7 @@ private fun PlaylistsTab(
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(libraryGridColumns(layoutWidth)),
                     modifier = Modifier.fillMaxSize().itemList(),
-                    contentPadding = PaddingValues(start = LibraryGridPadding, end = LibraryGridPadding, top = 4.dp, bottom = 4.dp + LocalMiniPlayerInset.current),
+                    contentPadding = PaddingValues(start = LibraryGridPadding, end = LibraryGridPadding, top = 4.dp + LocalTopBarInset.current, bottom = 4.dp + LocalMiniPlayerInset.current),
                     state = gridState,
                 ) {
                     item(span = { GridItemSpan(maxLineSpan) }) { Box(Modifier.bleedGridPadding()) { header() } }
@@ -1391,7 +1415,7 @@ private fun PlaylistsTab(
                     }
                 }
             } else {
-                LazyColumn(Modifier.fillMaxSize().itemList(), state = listState, contentPadding = PaddingValues(bottom = LocalMiniPlayerInset.current)) {
+                LazyColumn(Modifier.fillMaxSize().itemList(), state = listState, contentPadding = PaddingValues(top = LocalTopBarInset.current, bottom = LocalMiniPlayerInset.current)) {
                     item { header() }
                     if (open == null) {
                         items(entries, key = { it.id }) { entry ->
@@ -1829,7 +1853,7 @@ internal fun SongList(
                 columns = GridCells.Fixed(librarySongColumns(layoutWidth)),
                 modifier = Modifier.fillMaxSize().itemList(),
                 state = gridState,
-                contentPadding = PaddingValues(bottom = LocalMiniPlayerInset.current),
+                contentPadding = PaddingValues(top = LocalTopBarInset.current, bottom = LocalMiniPlayerInset.current),
             ) {
                 if (header != null) item(span = { GridItemSpan(maxLineSpan) }) { header() }
                 items(songs.size, key = { songs[it].id }) { index ->
@@ -1837,7 +1861,7 @@ internal fun SongList(
                 }
             }
         } else {
-            LazyColumn(Modifier.fillMaxSize().itemList(), state = listState, contentPadding = PaddingValues(bottom = LocalMiniPlayerInset.current)) {
+            LazyColumn(Modifier.fillMaxSize().itemList(), state = listState, contentPadding = PaddingValues(top = LocalTopBarInset.current, bottom = LocalMiniPlayerInset.current)) {
                 if (header != null) item { header() }
                 itemsIndexed(songs, key = { _, s -> s.id }) { index, song ->
                     Glide { SongRow(song, coordinator, selection) { coordinator.playLocal(songs, index) } }
@@ -2142,7 +2166,7 @@ private fun GroupedList(
             LazyVerticalGrid(
                 columns = GridCells.Fixed(libraryGridColumns(layoutWidth)),
                 modifier = Modifier.fillMaxSize().itemList(),
-                contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 4.dp, bottom = 4.dp + LocalMiniPlayerInset.current),
+                contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 4.dp + LocalTopBarInset.current, bottom = 4.dp + LocalMiniPlayerInset.current),
                 state = gridState,
             ) {
                 item(span = { GridItemSpan(maxLineSpan) }) { header() }
@@ -2163,7 +2187,7 @@ private fun GroupedList(
                 }
             }
         } else {
-            LazyColumn(Modifier.fillMaxSize().itemList(), state = listState, contentPadding = PaddingValues(bottom = LocalMiniPlayerInset.current)) {
+            LazyColumn(Modifier.fillMaxSize().itemList(), state = listState, contentPadding = PaddingValues(top = LocalTopBarInset.current, bottom = LocalMiniPlayerInset.current)) {
                 item { header() }
                 if (selected == null) {
                     items(entries, key = { it.first }) { (name, members) -> Glide { GroupRow(icon, name, members) { group = name } } }

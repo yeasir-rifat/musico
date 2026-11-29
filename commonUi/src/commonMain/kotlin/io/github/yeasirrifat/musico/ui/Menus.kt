@@ -28,12 +28,15 @@ internal fun AppDropdownMenu(
         onDismissRequest = onDismissRequest,
         modifier = modifier.glassSheen(72.dp),
         shape = MenuShape,
-        containerColor = DesignColors.SurfaceElevated.copy(alpha = 0.93f),
+        containerColor = DesignColors.SurfaceElevated.copy(alpha = glassOverlayOpacity(solid = 0.93f)),
         tonalElevation = 0.dp,
         shadowElevation = 8.dp,
         border = glassBorder(),
-        content = content,
-    )
+    ) {
+        // Composed only while the menu is open: the shell behind it blurs and dims for exactly that long.
+        GlassOverlayPresence()
+        content()
+    }
 }
 
 /**

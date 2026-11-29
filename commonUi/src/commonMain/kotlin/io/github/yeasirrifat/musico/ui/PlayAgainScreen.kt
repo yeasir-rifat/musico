@@ -124,7 +124,7 @@ fun PlayAgainScreen(graph: AppGraph, coordinator: PlaybackCoordinator) {
             contentPadding = PaddingValues(
                 start = DesignSpacing.Space16,
                 end = DesignSpacing.Space16,
-                top = DesignSpacing.Space16,
+                top = DesignSpacing.Space16 + LocalTopBarInset.current,
                 bottom = DesignSpacing.Space16 + LocalMiniPlayerInset.current,
             ),
             horizontalArrangement = Arrangement.spacedBy(DesignSpacing.Space16),

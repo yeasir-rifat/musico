@@ -150,9 +150,12 @@ internal fun DownloadSheet(
     onDismiss: () -> Unit,
 ) {
     var renaming by remember { mutableStateOf(false) }
+    val shellDims = LocalGlassOverlayHost.current != null
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        // The shell behind blurs and dims itself while the sheet is open, so the sheet's own scrim would dim twice.
+        scrimColor = if (shellDims) Color.Transparent else BottomSheetDefaults.ScrimColor,
         // Glass: the sheet's own container is transparent; the glass (translucent fill + sheen + rim) is painted by
         // the Column below, INSIDE the sheet, so it moves with the sheet's drag and enter/exit slide (a modifier
         // given to the sheet itself sits outside that offset). The drag handle is drawn there too, over the glass.
@@ -160,7 +163,8 @@ internal fun DownloadSheet(
         shape = GlassSheetShape,
         dragHandle = null,
     ) {
-        Column(Modifier.fillMaxWidth().glassSheet(DesignColors.Surface, opacity = 0.93f)) {
+        GlassOverlayPresence()
+        Column(Modifier.fillMaxWidth().glassSheet(DesignColors.Surface, opacity = glassOverlayOpacity(solid = 0.93f))) {
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { BottomSheetDefaults.DragHandle() }
             Column(
                 Modifier

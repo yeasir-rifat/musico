@@ -458,7 +458,8 @@ internal fun LoginPreface(onSignIn: () -> Unit) {
         val centerVertically = maxWidth >= 840.dp && maxHeight >= 600.dp
         val viewportHeight = maxHeight
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = LocalMiniPlayerInset.current),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                .padding(top = LocalTopBarInset.current, bottom = LocalMiniPlayerInset.current),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(

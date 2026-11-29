@@ -471,7 +471,8 @@ fun SettingsScreen(graph: AppGraph, signedIn: Boolean = false, onLogin: () -> Un
     val scrollState = rememberScrollState()
     TrackScroll { scrollState.canScrollBackward }
     LaunchedEffect(page, searching) { scrollState.scrollTo(0) }
-    Column(Modifier.fillMaxSize().verticalScroll(scrollState).padding(bottom = DesignSpacing.SettingsSectionGap + LocalMiniPlayerInset.current)) {
+    AmbientGlassBackdrop {
+    Column(Modifier.fillMaxSize().verticalScroll(scrollState).padding(top = LocalTopBarInset.current, bottom = DesignSpacing.SettingsSectionGap + LocalMiniPlayerInset.current)) {
         when {
             searching -> SearchResults(entries, query.text.trim())
             page == SettingsPage.SponsorBlock -> {
@@ -489,6 +490,7 @@ fun SettingsScreen(graph: AppGraph, signedIn: Boolean = false, onLogin: () -> Un
             }
             else -> PageGroups(entries.filter { it.page == page })
         }
+    }
     }
 }
 

@@ -935,21 +935,42 @@ private fun AppRoot(
         val appBarSlot = remember { AppBarSlot() }
         // YouTube Music's top chrome (status-bar strip, app bar, tab row) takes the color of the playing art,
         // like the mini player and the notification/status area above it, instead of staying black.
-        val chromeAccent = if (section == AppSection.YtMusic && layers.isEmpty()) {
+        // Every top-level section gets the wash (not only YouTube Music), so the status bar never reads as a flat
+        // black strip: the playing art's colour when something plays, else a soft accent wash. Music keeps the
+        // stronger tint it always had; the other sections take a gentler one so their content stays calm.
+        val musicChrome = section == AppSection.YtMusic
+        val chromeAccent = if (layers.isEmpty() && (musicChrome || !desktopLayoutHole)) {
             val art = queue.currentItem?.displayThumbnailUrl
             val tint by rememberArtTint(art)
-            // Nothing playing: a YouTube-red wash, so the top still carries a gradient rather than plain black.
-            if (art != null) tint else if (DesignColors.isDark) Color.hsv(0f, 0.75f, 0.34f) else Color.hsv(0f, 0.12f, 0.97f)
+            when {
+                art != null -> tint
+                DesignColors.isDark -> Color.hsv(0f, if (musicChrome) 0.75f else 0.62f, if (musicChrome) 0.34f else 0.26f)
+                else -> Color.hsv(0f, if (musicChrome) 0.12f else 0.09f, 0.97f)
+            }
         } else {
             null
         }
         val chromeTop by animateColorAsState(
-            if (chromeAccent != null) androidx.compose.ui.graphics.lerp(DesignColors.Surface, chromeAccent, 0.85f) else DesignColors.Surface,
+            if (chromeAccent != null) {
+                androidx.compose.ui.graphics.lerp(DesignColors.Surface, chromeAccent, if (musicChrome) 0.85f else 0.62f)
+            } else {
+                DesignColors.Surface
+            },
             label = "chromeTop",
         )
-        CompositionLocalProvider(LocalChromeAccent provides chromeAccent) {
+        // Menus, dialogs and sheets open in their own windows (Haze cannot see behind them): while one is open the
+        // whole shell blurs and dims itself instead. Not on desktop's native-surface layout, whose hole must stay sharp.
+        val overlayHost = remember { GlassOverlayHost() }
+        // The scroll distance the glass highlights lean by (see liquidGlass); fed by the shell's nested-scroll connection.
+        val glassMotion = remember { GlassMotion() }
+        CompositionLocalProvider(
+            LocalChromeAccent provides chromeAccent,
+            LocalGlassOverlayHost provides (if (desktopLayoutHole) null else overlayHost),
+            LocalGlassMotion provides (if (desktopLayoutHole) null else glassMotion),
+        ) {
         Box(
             Modifier.fillMaxSize()
+                .then(if (desktopLayoutHole) Modifier else Modifier.glassOverlayBackdrop(overlayHost))
                 .then(if (desktopLayoutHole) Modifier else Modifier.background(DesignColors.Surface))
                 // Every screen that shows the drawer's Menu button (nothing pushed) takes the edge swipe.
                 .drawerEdgeGestureExclusion(!usesRail && !drawer.isOpen && !nowPlayingOpen && layers.isEmpty()),
@@ -966,7 +987,7 @@ private fun AppRoot(
             if (!desktopLayoutHole) {
                 Box(
                     Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.safeDrawing)
-                        .background(chromeTone(scrollHost.scrolled)),
+                        .background(chromeTone(scrollHost.scrolled).scaleAlpha(0.88f)),
                 )
             }
             BoxWithConstraints(
@@ -1017,6 +1038,9 @@ private fun AppRoot(
                             scope.launch { drawer.close() }
                         }
                     }
+                    // The content every glass surface blurs: the screens (hazeSource) under the app bar, the floating bars
+                    // and the navigation drawer. Created above the nav frame so the drawer, a sibling of the content, reads it too.
+                    val hazeState = rememberHazeState()
                     val navFrame: @Composable (@Composable () -> Unit) -> Unit = if (railWindow) {
                         { shell ->
                             AppRail(
@@ -1064,6 +1088,8 @@ private fun AppRoot(
                                         open = drawer.isOpen,
                                         startInset = WindowInsets.safeDrawing.asPaddingValues()
                                             .calculateStartPadding(LocalLayoutDirection.current),
+                                        // Blur only while the sheet is open or moving: closed, it is off screen and costs nothing.
+                                        haze = if (!desktopLayoutHole && (drawer.targetValue == DrawerValue.Open || drawer.isAnimationRunning)) hazeState else null,
                                     )
                                 },
                                 content = shell,
@@ -1105,6 +1131,7 @@ private fun AppRoot(
                         val collapseConnection = remember(collapsible) {
                             object : NestedScrollConnection {
                                 override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                                    glassMotion.nudge(available.y)
                                     if (!collapsible) return Offset.Zero
                                     val previous = toolbarOffsetPx
                                     toolbarOffsetPx = (previous + available.y).coerceIn(-toolbarHeightPx.toFloat(), 0f)
@@ -1112,7 +1139,16 @@ private fun AppRoot(
                                 }
                             }
                         }
+                        // Sections whose screens scroll UNDER the app bar (they add LocalTopBarInset to their top padding),
+                        // so the bar is real glass over them. Pushed pages carry their own bars, so only the bare shell.
+                        val topBarGlass = !desktopLayoutHole && layers.isEmpty() && (
+                            section == AppSection.Discover || section == AppSection.Settings ||
+                                section == AppSection.Downloads || section == AppSection.PlayAgain ||
+                                section == AppSection.Library || section == AppSection.YtMusic
+                            )
                         CompositionLocalProvider(
+                            LocalGlassHaze provides (if (desktopLayoutHole) null else hazeState),
+                            LocalTopBarGlass provides topBarGlass,
                             LocalScrollHost provides scrollHost,
                             LocalAppBarSlot provides appBarSlot,
                             LocalSnackbar provides showSnackbar,
@@ -1361,7 +1397,6 @@ private fun AppRoot(
                                 // vanishing, so the mini player and the content glide down rather than jump.
                                 // The content the floating bars blur. Only where the bars actually float over it: the
                                 // desktop layout stacks them below the content, so there they keep the flat glass.
-                                val hazeState = rememberHazeState()
                                 val barHaze = if (desktopLayoutHole) null else hazeState
                                 val musicBar: @Composable (Boolean) -> Unit = { visible ->
                                     DisposableEffect(Unit) { onDispose { ytNavHeightPx = 0 } }
@@ -1415,11 +1450,22 @@ private fun AppRoot(
                                     // scrolling and skipping its ⋮; with one on, the content ends above the bar instead.
                                     val contentEndsAboveMini = rememberTouchExplorationEnabled()
                                     Box(Modifier.fillMaxSize().onSizeChanged { sheetRise.heightPx = it.height.toFloat() }) {
+                                        // A glass-bar section's screens start at the very top and pad themselves by the bar's
+                                        // height (LocalTopBarInset), so they scroll under the blurred bar instead of stopping at it.
+                                        val barInset = padding.calculateTopPadding()
+                                        val layoutDir = LocalLayoutDirection.current
                                         Column(
-                                            Modifier.fillMaxSize().hazeSource(hazeState).padding(padding)
+                                            Modifier.fillMaxSize().hazeSource(hazeState)
+                                                .padding(
+                                                    start = padding.calculateStartPadding(layoutDir),
+                                                    end = padding.calculateEndPadding(layoutDir),
+                                                    top = if (topBarGlass) 0.dp else barInset,
+                                                    bottom = padding.calculateBottomPadding(),
+                                                )
                                                 .padding(bottom = if (contentEndsAboveMini) miniInset else 0.dp),
                                         ) {
                                             CompositionLocalProvider(
+                                                LocalTopBarInset provides if (topBarGlass) barInset else 0.dp,
                                                 LocalMiniPlayerInset provides if (contentEndsAboveMini) 0.dp else miniInset,
                                                 LocalNestedBack provides nestedBack,
                                             ) { screens() }

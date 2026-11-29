@@ -414,18 +414,18 @@ fun FeedList(
             is Pager.State.Loading -> {
                 // Arm the cards' entrance for the content this load brings.
                 SideEffect { entrance.armed = true }
-                Column(modifier) {
+                Column(modifier.padding(top = LocalTopBarInset.current)) {
                     topContent?.invoke()
                     FeedSkeleton(Modifier.weight(1f))
                 }
             }
-            is Pager.State.Failed -> Column(modifier) {
+            is Pager.State.Failed -> Column(modifier.padding(top = LocalTopBarInset.current)) {
                 topContent?.invoke()
                 ErrorState(s.code) { pager.refresh() }
             }
             is Pager.State.Ready -> {
                 if (s.sections.all { it.items.isEmpty() }) {
-                    Column(modifier) {
+                    Column(modifier.padding(top = LocalTopBarInset.current)) {
                         topContent?.invoke()
                         FeedChips(s, pager, whiteChips = musicShelves)
                         // The source's own explainer (anonymous Home's "Try searching to get
@@ -646,7 +646,7 @@ private fun FeedSections(
         val listState = hoistedListState ?: rememberLazyListState()
         // Report scroll to the shell (which lifts the app bar); the feed doesn't touch the bar itself.
         TrackScroll { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0 }
-        LazyColumn(Modifier.fillMaxSize().listKeyboardNavigation(items = true), state = listState, contentPadding = PaddingValues(bottom = LocalMiniPlayerInset.current)) {
+        LazyColumn(Modifier.fillMaxSize().listKeyboardNavigation(items = true), state = listState, contentPadding = PaddingValues(top = LocalTopBarInset.current, bottom = LocalMiniPlayerInset.current)) {
             if (topContent != null) item { topContent() }
             // A 0-height chip slot at index 0 makes firstVisibleItemIndex > 0 while still at the top.
             val hasChips = state.chips.isNotEmpty() || state.sort.isNotEmpty()

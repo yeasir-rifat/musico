@@ -62,6 +62,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
@@ -306,8 +307,23 @@ private fun RailPanel(
     onEntryFailed: () -> Unit,
 ) {
     val width by animateDpAsState(if (expanded) DesignSpacing.RailExpandedWidth else DesignSpacing.RailCollapsedWidth)
-    // Glass: the chrome tone at 92% under a sheen falling from the top; the divider beside it is the rim.
-    Box(Modifier.width(width).fillMaxHeight().clipToBounds().background(background.scaleAlpha(0.92f)).glassSheen(160.dp)) {
+    // Glass: a panel tone at 92% under a wash of the section's accent (the playing art's colour) fading down the rail,
+    // and a sheen falling from the top; the divider beside it is the rim. Beside the content there is nothing to blur,
+    // so the rail gets its depth from the wash instead. Without an accent it keeps the chrome tone as before.
+    val accent = LocalChromeAccent.current
+    val panel = if (accent != null) DesignColors.SurfaceDim else background
+    Box(
+        Modifier.width(width).fillMaxHeight().clipToBounds()
+            .background(panel.scaleAlpha(0.92f))
+            .then(
+                if (accent != null) {
+                    Modifier.background(Brush.verticalGradient(listOf(accent.copy(alpha = if (DesignColors.isDark) 0.38f else 0.55f), Color.Transparent)))
+                } else {
+                    Modifier
+                },
+            )
+            .glassSheen(160.dp),
+    ) {
         // Laid out at the final width and clipped by the animated panel: the labels must not reflow on the way.
         Column(
             Modifier.wrapContentWidth(Alignment.Start, unbounded = true).fillMaxHeight()
