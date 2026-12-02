@@ -54,9 +54,9 @@ import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
 /** The premium badge's red chip (mockup values; dark counterparts keep the same relationships). */
-private val BrandGreenInk: Color @Composable get() = if (DesignColors.isDark) Color(0xFFFF6B6B) else Color(0xFFCC0000)
-private val BrandGreenBg: Color @Composable get() = if (DesignColors.isDark) Color(0xFF3A1414) else Color(0xFFFDECEC)
-private val BrandGreenBorder: Color @Composable get() = if (DesignColors.isDark) Color(0xFF5A1F1F) else Color(0xFFF5C6C6)
+private val BrandGreenInk: Color @Composable get() = if (DesignColors.isDark) RemixiaRose else Color(0xFFD01E45)
+private val BrandGreenBg: Color @Composable get() = if (DesignColors.isDark) Color(0xFF3A1520) else RemixiaBlush.copy(alpha = 0.55f)
+private val BrandGreenBorder: Color @Composable get() = if (DesignColors.isDark) Color(0xFF5C2233) else RemixiaBlush
 
 /** The logo, clipped to its disc here: clipped layer by layer, the rim's antialiasing compounds into a hard step. */
 @Composable
@@ -254,7 +254,7 @@ private fun DrawerRow(
                     style = TextStyle(
                         fontSize = 15.sp,
                         fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                        color = if (active) (if (brandIcon) BrandRed else DrawerActiveText) else DrawerText,
+                        color = if (active) (if (brandIcon) DesignColors.Accent else DrawerActiveText) else DrawerText,
                     ),
                     maxLines = 1,
                     modifier = Modifier.weight(1f),

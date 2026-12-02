@@ -528,11 +528,11 @@ internal fun SectionAppBar(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (shown.icon != null) {
-                    Icon(shown.icon, null, Modifier.size(24.dp), tint = Color.Unspecified)
+                    Icon(shown.icon, null, Modifier.size(26.dp), tint = Color.Unspecified)
                 }
                 Text(
                     shown.name,
-                    style = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Bold, color = DesignColors.Ink),
+                    style = TextStyle(fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.4).sp, color = DesignColors.InkStrong),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.semantics { heading() },

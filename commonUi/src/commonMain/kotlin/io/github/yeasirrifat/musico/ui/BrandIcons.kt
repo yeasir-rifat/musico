@@ -3,12 +3,29 @@ package io.github.yeasirrifat.musico.ui
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.graphics.vector.PathBuilder
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.dp
 
 internal val BrandRed = Color(0xFFFF0000)
 private val BrandWhite = Color.White
+
+/** The Remixia mark (branding/remixia_logo.svg): outer ring, mid ring and the note, in the brand colours. */
+internal val RemixiaMark: ImageVector = ImageVector.Builder(
+    name = "Remixia",
+    defaultWidth = 24.dp,
+    defaultHeight = 24.dp,
+    viewportWidth = 168f,
+    viewportHeight = 168f,
+).apply {
+    addPath(addPathNodes("M84,0 A84,84 0 1,0 167.785,90 L155.75,90 A72,72 0 1,1 84,12 Z"), fill = SolidColor(RemixiaBlush))
+    addPath(addPathNodes("M84,24 A60,60 0 1,0 120,36 L120,52.25 A48,48 0 1,1 84,36 Z"), fill = SolidColor(RemixiaRose))
+    addPath(
+        addPathNodes("M96,0.862 A84,84 0 0,1 167.785,78 L155.75,78 A72,72 0 0,0 108,16.118 L108,84 A24,24 0 1,1 96,63.215 Z"),
+        fill = SolidColor(RemixiaPink),
+    )
+}.build()
 
 /** Sections whose icon carries its own colors: it is drawn untinted (`Color.Unspecified`). */
 internal val AppSection.hasBrandIcon: Boolean

@@ -139,6 +139,7 @@ import io.github.yeasirrifat.musico.settings.AppSettings
 import io.github.yeasirrifat.musico.settings.flow
 import io.github.yeasirrifat.musico.settings.put
 import io.github.yeasirrifat.musico.ui.resources.Res
+import io.github.yeasirrifat.musico.ui.resources.app_name
 import io.github.yeasirrifat.musico.ui.resources.captcha_verify
 import io.github.yeasirrifat.musico.ui.resources.coming_soon
 import io.github.yeasirrifat.musico.ui.resources.discover_needs_account
@@ -1196,8 +1197,8 @@ private fun AppRoot(
                                                     // YouTube shows its brand icon + name; the active
                                                     // inner tab (Home, Music, ...) is already marked by the tab row.
                                                     brand = BarBrand(
-                                                        icon = if (section.hasBrandIcon) section.icon else null,
-                                                        name = stringResource(section.label),
+                                                            icon = if (section == AppSection.Discover) RemixiaMark else if (section.hasBrandIcon) section.icon else null,
+                                                            name = stringResource(if (section == AppSection.Discover) Res.string.app_name else section.label),
                                                     ),
                                                     onMenu = if (railWindow) null else { { scope.launch { drawer.open() } } },
                                                     onSearch = sectionSearch,
