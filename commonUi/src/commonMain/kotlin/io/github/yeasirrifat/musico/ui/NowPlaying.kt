@@ -263,6 +263,7 @@ import io.github.yeasirrifat.musico.ui.resources.sponsor_block_included
 import io.github.yeasirrifat.musico.ui.resources.up_next
 import io.github.yeasirrifat.musico.ui.resources.video_details_comments
 import io.github.yeasirrifat.musico.ui.resources.video_quality_auto
+import io.github.yeasirrifat.musico.ui.resources.video_quality_section
 import io.github.yeasirrifat.musico.ui.resources.yt_playlist_queue_empty
 import io.github.yeasirrifat.musico.ui.sponsorblock.SponsorBlockState
 import kotlinx.coroutines.delay
@@ -2258,6 +2259,7 @@ private class QualityChoices(val label: String, val options: List<Pair<String, S
 @Composable
 private fun qualityChoices(player: io.github.yeasirrifat.musico.player.Player): QualityChoices? {
     val quality by player.videoQuality.collectAsStateWithLifecycle()
+    val config by player.config.collectAsStateWithLifecycle()
     val audioOnlyLabel = stringResource(Res.string.audio_only)
     val autoQualityLabel = stringResource(Res.string.video_quality_auto)
     fun qualityLabel(option: VideoQualityOption): String = when (option.quality) {
@@ -2272,7 +2274,10 @@ private fun qualityChoices(player: io.github.yeasirrifat.musico.player.Player): 
             VideoQualityState.AUDIO_ONLY -> audioOnlyLabel
             else -> quality.actualQuality
         }
-    return QualityChoices(label, quality.options.map { it.quality to qualityLabel(it) }, quality.preferredQuality)
+    val (audio, video) = quality.options.partition { it.quality == VideoQualityState.AUDIO_ONLY }
+    val ordered = audio + video.filter { it.quality == VideoQualityState.AUTO } + video.filter { it.quality != VideoQualityState.AUTO }
+    val selected = if (config.audioOnly) VideoQualityState.AUDIO_ONLY else quality.preferredQuality
+    return QualityChoices(label, ordered.map { it.quality to qualityLabel(it) }, selected)
 }
 
 @Composable
@@ -2283,8 +2288,17 @@ private fun QualityMenu(
     onSelect: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val videoHeader = stringResource(Res.string.video_quality_section)
     AppDropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
-        options.forEach { (id, text) ->
+        options.forEachIndexed { index, (id, text) ->
+            if (index > 0 && options[index - 1].first == VideoQualityState.AUDIO_ONLY) {
+                HorizontalDivider(color = DesignColors.Divider)
+                Text(
+                    videoHeader,
+                    style = TextStyle(fontSize = DesignType.Label, fontWeight = FontWeight.Bold, color = DesignColors.InkSecondary),
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+            }
             val selected = id == selectedId
             DropdownMenuItem(
                 text = {

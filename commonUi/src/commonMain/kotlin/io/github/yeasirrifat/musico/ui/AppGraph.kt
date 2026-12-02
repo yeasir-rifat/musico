@@ -373,7 +373,7 @@ class AppGraph(
         scope.launch {
             val quality = settings.string(PlaybackQualitySettingKey, VideoQualityState.AUTO).value
             if (quality != VideoQualityState.AUDIO_ONLY) player.selectVideoQuality(quality)
-            player.setAudioOnly(settings.string(PlaybackAudioOnlyKey, "1").value != "0")
+            player.setAudioOnly(settings.string(PlaybackAudioOnlyKey, "0").value == "1")
             player.volume = settings.string(PlaybackVolumeKey, "1").value.toFloatOrNull()?.coerceIn(0f, 1f) ?: 1f
             player.speed = settings.string(PlaybackSpeedKey, "1").value.toFloatOrNull()?.coerceIn(0.25f, 4f) ?: 1f
             player.setPitch(settings.string(PlaybackPitchKey, "1").value.toFloatOrNull()?.coerceIn(0.5f, 2f) ?: 1f)
