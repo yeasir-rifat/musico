@@ -331,7 +331,7 @@ internal class PlaylistTransferState(
 
     private fun backupFileName(): String {
         val date = Clock.System.now().toString().substringBefore('T')
-        return "Musico-playlists-$date.json"
+        return "Remixia-playlists-$date.json"
     }
 }
 
