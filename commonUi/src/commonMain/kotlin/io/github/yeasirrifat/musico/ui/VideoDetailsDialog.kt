@@ -651,7 +651,8 @@ private fun LazyListScope.commentsSection(
             if (header != null) Composer(state, header)
         }
     }
-    itemsIndexed(state.comments.comments, key = { _, comment -> "c:" + comment.id }) { index, comment ->
+    val commentKeys = uniqueKeys("c", state.comments.comments) { it.id }
+    itemsIndexed(state.comments.comments, key = { index, _ -> commentKeys[index] }) { index, comment ->
         Column {
             CommentRow(state, comment, onOpenChannel, indent = false, modifier = state.comments.focus.item(index))
             if (state.replyingTo == comment.id) ReplyComposer(state, comment)
