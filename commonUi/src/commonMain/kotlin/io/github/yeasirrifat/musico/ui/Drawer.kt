@@ -126,7 +126,7 @@ fun AppDrawer(
         drawerShape = RoundedCornerShape(0.dp),
         windowInsets = WindowInsets(0),
     ) {
-        Column(Modifier.fillMaxHeight().glassSheen(220.dp).glassEndEdge().padding(start = startInset)) {
+        Column(Modifier.fillMaxHeight().glassEndEdge().padding(start = startInset)) {
             DrawerHeader(premium)
             HorizontalDivider(color = DrawerDivider)
             val listed = listedSections(showCatalogue, guest, showDonate)

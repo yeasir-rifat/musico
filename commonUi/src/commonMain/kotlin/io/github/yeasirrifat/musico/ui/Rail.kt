@@ -321,8 +321,7 @@ private fun RailPanel(
                 } else {
                     Modifier
                 },
-            )
-            .glassSheen(160.dp),
+            ),
     ) {
         // Laid out at the final width and clipped by the animated panel: the labels must not reflow on the way.
         Column(

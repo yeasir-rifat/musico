@@ -947,17 +947,14 @@ private fun AppRoot(
             chromeAccent != null -> chromeTop
             else -> DesignColors.Surface
         }
-        // Menus, dialogs and sheets open in their own windows (Haze cannot see behind them): while one is open the
-        // whole shell blurs and dims itself instead. Not on desktop's native-surface layout, whose hole must stay sharp.
+        // Menus, dialogs and sheets open in their own windows: while one is open the whole shell dims itself.
+        // Not on desktop's native-surface layout, whose hole must stay sharp.
         val overlayHost = remember { GlassOverlayHost() }
-        // The scroll distance the glass highlights lean by (see liquidGlass); fed by the shell's nested-scroll connection.
-        val glassMotion = remember { GlassMotion() }
         CompositionLocalProvider(
             LocalChromeAccent provides chromeAccent,
             LocalChromeColor provides chromeFlat,
             LocalChromeExtent provides chromeExtent,
             LocalGlassOverlayHost provides (if (desktopLayoutHole) null else overlayHost),
-            LocalGlassMotion provides (if (desktopLayoutHole) null else glassMotion),
         ) {
             Box(
                 Modifier.fillMaxSize()
@@ -1039,7 +1036,7 @@ private fun AppRoot(
                                 scope.launch { drawer.close() }
                             }
                         }
-                            val navFrame: @Composable (@Composable () -> Unit) -> Unit = if (railWindow) {
+                        val navFrame: @Composable (@Composable () -> Unit) -> Unit = if (railWindow) {
                             { shell ->
                                 AppRail(
                                     rail = RailContent(
@@ -1127,7 +1124,6 @@ private fun AppRoot(
                             val collapseConnection = remember(collapsible) {
                                 object : NestedScrollConnection {
                                     override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                                        glassMotion.nudge(available.y)
                                         if (!collapsible) return Offset.Zero
                                         val previous = toolbarOffsetPx
                                         toolbarOffsetPx = (previous + available.y).coerceIn(-toolbarHeightPx.toFloat(), 0f)
@@ -1370,7 +1366,7 @@ private fun AppRoot(
                                     }
                                     // [visible] false (search / a detail page is open): the bar folds away and fades instead of
                                     // vanishing, so the mini player and the content glide down rather than jump.
-val mini: @Composable (Modifier) -> Unit = { mod ->
+                                    val mini: @Composable (Modifier) -> Unit = { mod ->
                                         DisposableEffect(Unit) { onDispose { miniHeightPx = 0 } }
                                         MiniPlayer(
                                             coordinator,
@@ -1378,7 +1374,7 @@ val mini: @Composable (Modifier) -> Unit = { mod ->
                                             onExpand = { graph.pip.nowPlayingOpen.value = true },
                                             modifier = mod.onSizeChanged { miniHeightPx = it.height },
                                             rise = sheetRise,
-)
+                                        )
                                     }
                                     if (desktopLayoutHole) {
                                         Column(Modifier.fillMaxSize()) {

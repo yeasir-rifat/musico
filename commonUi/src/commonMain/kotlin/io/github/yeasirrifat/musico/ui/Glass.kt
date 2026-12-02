@@ -55,17 +55,6 @@ internal fun Modifier.glassSurface(
     sheenHeight: Dp = Dp.Unspecified,
 ): Modifier = clip(shape).drawBehind { drawRect(tone()) }.border(1.dp, hairline(), shape)
 
-/** Scroll distance the shell reports; kept so the shell's nested-scroll wiring stays put. */
-internal class GlassMotion {
-    fun nudge(dy: Float) = Unit
-}
-
-internal val LocalGlassMotion = staticCompositionLocalOf<GlassMotion?> { null }
-
-@Suppress("UnusedReceiverParameter")
-@Composable
-internal fun Modifier.glassPressGlow(shape: Shape): Modifier = this
-
 /** A floating bar (mini player): [tone] read at draw time, opaque, with a hairline outline. */
 @Composable
 internal fun Modifier.liquidGlass(
@@ -81,12 +70,8 @@ internal fun glassBorder(): BorderStroke = BorderStroke(1.dp, hairline())
 
 /** A hairline outline over whatever fill a control already has; [withRim] false draws nothing. */
 @Composable
-internal fun Modifier.glassFinish(shape: Shape, withRim: Boolean = true, pressGlow: Boolean = true): Modifier =
+internal fun Modifier.glassFinish(shape: Shape, withRim: Boolean = true): Modifier =
     if (withRim) border(1.dp, hairline(), shape) else this
-
-@Suppress("UnusedReceiverParameter")
-@Composable
-internal fun Modifier.glassSheen(height: Dp): Modifier = this
 
 /** A hairline along the top edge. */
 @Composable

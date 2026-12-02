@@ -632,7 +632,6 @@ private fun DownloadCard(
         // before it still spans the stretched card.
         Column(
             selectionGesture.wrapContentHeight(Alignment.Top).onSizeChanged { onNaturalHeight(it.height) }
-                .glassSheen(96.dp)
                 .padding(CardPadding),
             verticalArrangement = Arrangement.spacedBy(DesignSpacing.Space8),
         ) {

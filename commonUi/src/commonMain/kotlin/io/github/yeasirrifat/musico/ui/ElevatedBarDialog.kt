@@ -123,7 +123,7 @@ fun ElevatedBarDialog(
                     .widthIn(min = 280.dp, max = maxWidth)
                     .then(if (keyboardNav) Modifier.onKeyEvent { arrowMovesFocus(it, focusManager) } else Modifier),
             ) {
-                Column(Modifier.glassSheen(160.dp)) {
+                Column {
                     val topShadow by animateDpAsState(if (canScrollBackward) 6.dp else 0.dp)
                     Column(Modifier.fillMaxWidth().zIndex(1f).shadow(topShadow).background(barColor)) {
                         Row(

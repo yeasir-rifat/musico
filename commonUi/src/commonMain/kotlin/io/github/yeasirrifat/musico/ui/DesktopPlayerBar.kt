@@ -98,7 +98,7 @@ internal fun DesktopPlayerBar(
     val expand by rememberUpdatedState(onExpand)
     Column(
         // Glass: the chrome tone at 92% under a sheen, with a lit hairline along the top edge.
-        modifier.fillMaxWidth().background(background.scaleAlpha(0.92f)).glassSheen(56.dp).glassTopEdge()
+        modifier.fillMaxWidth().background(background).glassTopEdge()
             // A tap the controls leave unconsumed; not clickable(), which would merge the controls into one a11y node.
             .pointerInput(Unit) { detectTapGestures { expand() } },
     ) {
