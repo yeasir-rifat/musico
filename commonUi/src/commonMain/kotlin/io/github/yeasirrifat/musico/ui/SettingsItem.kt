@@ -120,7 +120,7 @@ internal fun SettingsCard(content: @Composable ColumnScope.() -> Unit) {
         Modifier
             .fillMaxWidth()
             .padding(horizontal = DesignSpacing.SettingsCardInset)
-            .glassPanel(RoundedCornerShape(SettingsCardCorner), DesignColors.SettingsCard, LocalCardHaze.current, opacity = 0.92f, sheenHeight = 96.dp),
+            .glassPanel(RoundedCornerShape(SettingsCardCorner), DesignColors.SettingsCard),
         content = content,
     )
 }

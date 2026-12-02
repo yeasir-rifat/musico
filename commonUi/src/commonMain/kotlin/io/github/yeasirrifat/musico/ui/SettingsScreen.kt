@@ -472,25 +472,25 @@ fun SettingsScreen(graph: AppGraph, signedIn: Boolean = false, onLogin: () -> Un
     TrackScroll { scrollState.canScrollBackward }
     LaunchedEffect(page, searching) { scrollState.scrollTo(0) }
     AmbientGlassBackdrop {
-    Column(Modifier.fillMaxSize().verticalScroll(scrollState).padding(top = LocalTopBarInset.current, bottom = DesignSpacing.SettingsSectionGap + LocalMiniPlayerInset.current)) {
-        when {
-            searching -> SearchResults(entries, query.text.trim())
-            page == SettingsPage.SponsorBlock -> {
-                SettingsGap()
-                SettingsCard {
-                    ToggleRow(
-                        graph,
-                        AppSettings.sponsorBlockEnabled,
-                        Res.string.settings_sponsor_block,
-                        Res.string.settings_sponsor_block_hint,
-                        icon = painterResource(Res.drawable.ic_sponsor_block),
-                        showHint = true,
-                    )
+        Column(Modifier.fillMaxSize().verticalScroll(scrollState).padding(top = LocalTopBarInset.current, bottom = DesignSpacing.SettingsSectionGap + LocalMiniPlayerInset.current)) {
+            when {
+                searching -> SearchResults(entries, query.text.trim())
+                page == SettingsPage.SponsorBlock -> {
+                    SettingsGap()
+                    SettingsCard {
+                        ToggleRow(
+                            graph,
+                            AppSettings.sponsorBlockEnabled,
+                            Res.string.settings_sponsor_block,
+                            Res.string.settings_sponsor_block_hint,
+                            icon = painterResource(Res.drawable.ic_sponsor_block),
+                            showHint = true,
+                        )
+                    }
                 }
+                else -> PageGroups(entries.filter { it.page == page })
             }
-            else -> PageGroups(entries.filter { it.page == page })
         }
-    }
     }
 }
 

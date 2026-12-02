@@ -3,17 +3,16 @@ package io.github.yeasirrifat.musico.ui
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -41,9 +40,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -62,8 +59,6 @@ import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
 import androidx.compose.material.icons.automirrored.outlined.QueueMusic
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ClosedCaption
-import androidx.compose.material.icons.filled.DragHandle
-import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.FastRewind
@@ -71,6 +66,7 @@ import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.FullscreenExit
 import androidx.compose.material.icons.filled.GpsFixed
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -88,14 +84,12 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Equalizer
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.GraphicEq
-import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lyrics
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -135,14 +129,13 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -169,7 +162,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import dev.chrisbanes.haze.HazeState
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -321,8 +313,6 @@ fun MiniPlayer(
     modifier: Modifier = Modifier,
     /** When given, dragging the bar up pulls the full player up under the finger. */
     rise: SheetRise? = null,
-    /** The blur source behind the bar: given, the capsule really blurs the content scrolling under it. */
-    haze: HazeState? = null,
 ) {
     val status by coordinator.player.status.collectAsStateWithLifecycle()
     val progress by coordinator.player.progress.collectAsStateWithLifecycle()
@@ -355,7 +345,7 @@ fun MiniPlayer(
                 .pressScale(capsuleSource, 0.985f)
                 .padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 8.dp)
                 .shadow(6.dp, capsule, clip = false)
-                .liquidGlass(capsule, miniTone, opacity = 0.84f, haze = haze, flow = status.showsPause()),
+                .liquidGlass(capsule, miniTone),
         ) {
             Row(
                 modifier = Modifier
@@ -669,10 +659,10 @@ fun NowPlayingScreen(
                         }
                     },
                 ).then(if (fullscreen) Modifier else Modifier.statusBarsPadding())
-                .onPreviewKeyEvent { event ->
-                    if (event.type == KeyEventType.KeyDown && VideoOverlayNative.armed) VideoOverlayNative.show()
-                    false
-                },
+                    .onPreviewKeyEvent { event ->
+                        if (event.type == KeyEventType.KeyDown && VideoOverlayNative.armed) VideoOverlayNative.show()
+                        false
+                    },
             ) {
                 if (platformUsesTouch) shell() else FocusCatcher { shell() }
             }
@@ -1006,51 +996,51 @@ private fun PortraitNowPlaying(
         ) {
             item {
                 Box(Modifier.fillMaxWidth()) {
-                Column(Modifier.fillMaxWidth()) {
-                    if (audioOnly) {
-                        SquareAlbumArt(
-                            current?.displayThumbnailUrl,
-                            playing = status.showsPause(),
-                            onNext = { player.skipNext() },
-                            onPrevious = { player.skipPrev() },
-                            modifier = Modifier.padding(top = 8.dp),
-                            seed = current?.displayTitle,
-                            // The cover shrinks and fades as the queue scrolls over it.
-                            scrolled = {
-                                if (listState.firstVisibleItemIndex > 0) 1f
-                                else (listState.firstVisibleItemScrollOffset / 700f).coerceIn(0f, 1f)
-                            },
-                        )
-                    }
-                    Column(
-                        Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 4.dp),
-                        horizontalAlignment = if (audioOnly) Alignment.Start else Alignment.CenterHorizontally,
-                    ) {
-                        // The title slides up and fades in on every track change, as in YouTube Music.
-                        AnimatedContent(
-                            targetState = current?.displayTitle.orEmpty(),
-                            transitionSpec = { MusicoMotion.titleSwap() },
-                            label = "nowPlayingTitle",
-                        ) { title ->
-                            Text(
-                                title,
-                                style = TextStyle(fontSize = if (audioOnly) 22.sp else 20.sp, fontWeight = FontWeight.ExtraBold, color = DesignColors.InkStrong),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                textAlign = if (audioOnly) TextAlign.Start else TextAlign.Center,
+                    Column(Modifier.fillMaxWidth()) {
+                        if (audioOnly) {
+                            SquareAlbumArt(
+                                current?.displayThumbnailUrl,
+                                playing = status.showsPause(),
+                                onNext = { player.skipNext() },
+                                onPrevious = { player.skipPrev() },
+                                modifier = Modifier.padding(top = 8.dp),
+                                seed = current?.displayTitle,
+                                // The cover shrinks and fades as the queue scrolls over it.
+                                scrolled = {
+                                    if (listState.firstVisibleItemIndex > 0) 1f
+                                    else (listState.firstVisibleItemScrollOffset / 700f).coerceIn(0f, 1f)
+                                },
                             )
                         }
-                        ArtistLine(
-                            current,
-                            status,
-                            TextStyle(fontSize = if (audioOnly) DesignType.Body else DesignType.Label, color = DesignColors.InkSecondary),
-                            Modifier.padding(top = 5.dp),
-                        )
+                        Column(
+                            Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 4.dp),
+                            horizontalAlignment = if (audioOnly) Alignment.Start else Alignment.CenterHorizontally,
+                        ) {
+                            // The title slides up and fades in on every track change, as in YouTube Music.
+                            AnimatedContent(
+                                targetState = current?.displayTitle.orEmpty(),
+                                transitionSpec = { MusicoMotion.titleSwap() },
+                                label = "nowPlayingTitle",
+                            ) { title ->
+                                Text(
+                                    title,
+                                    style = TextStyle(fontSize = if (audioOnly) 22.sp else 20.sp, fontWeight = FontWeight.ExtraBold, color = DesignColors.InkStrong),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    textAlign = if (audioOnly) TextAlign.Start else TextAlign.Center,
+                                )
+                            }
+                            ArtistLine(
+                                current,
+                                status,
+                                TextStyle(fontSize = if (audioOnly) DesignType.Body else DesignType.Label, color = DesignColors.InkSecondary),
+                                Modifier.padding(top = 5.dp),
+                            )
+                        }
+                        SeekBar(player, progress)
+                        // Audio-only is artwork-first: a larger primary control under the cover.
+                        TransportRow(coordinator, status.showsPause(), playSize = if (audioOnly) 72.dp else 64.dp)
                     }
-                    SeekBar(player, progress)
-                    // Audio-only is artwork-first: a larger primary control under the cover.
-                    TransportRow(coordinator, status.showsPause(), playSize = if (audioOnly) 72.dp else 64.dp)
-                }
                 }
             }
             stickyHeader {

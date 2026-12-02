@@ -1,7 +1,7 @@
 package io.github.yeasirrifat.musico.ui
 
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -31,23 +31,15 @@ import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Chat
-import androidx.compose.material.icons.automirrored.filled.TrendingUp as FilledTrendingUp
 import androidx.compose.material.icons.automirrored.outlined.TrendingUp
-import androidx.compose.material.icons.filled.Home as FilledHome
-import androidx.compose.material.icons.filled.MusicNote as FilledMusicNote
-import androidx.compose.material.icons.filled.Person as FilledPerson
-import androidx.compose.material.icons.filled.Star as FilledStar
-import androidx.compose.material.icons.filled.PlayCircleOutline
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.History
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.LibraryMusic
 import androidx.compose.material.icons.outlined.MusicNote
-import androidx.compose.material.icons.outlined.OndemandVideo
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Settings
@@ -89,10 +81,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import dev.chrisbanes.haze.rememberHazeState
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -179,6 +170,11 @@ import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import androidx.compose.material.icons.automirrored.filled.TrendingUp as FilledTrendingUp
+import androidx.compose.material.icons.filled.Home as FilledHome
+import androidx.compose.material.icons.filled.MusicNote as FilledMusicNote
+import androidx.compose.material.icons.filled.Person as FilledPerson
+import androidx.compose.material.icons.filled.Star as FilledStar
 
 /** App-level sections — the drawer's three groups (design/final/drawer.html). */
 /** [id] is persisted (the section a restart resumes): stable, never reused, independent of entry order. */
@@ -963,550 +959,542 @@ private fun AppRoot(
             LocalGlassOverlayHost provides (if (desktopLayoutHole) null else overlayHost),
             LocalGlassMotion provides (if (desktopLayoutHole) null else glassMotion),
         ) {
-        Box(
-            Modifier.fillMaxSize()
-                .then(if (desktopLayoutHole) Modifier else Modifier.glassOverlayBackdrop(overlayHost))
-                .then(if (desktopLayoutHole) Modifier else Modifier.background(DesignColors.Surface))
-                // Every screen that shows the drawer's Menu button (nothing pushed) takes the edge swipe.
-                .drawerEdgeGestureExclusion(!usesRail && !drawer.isOpen && !nowPlayingOpen && layers.isEmpty()),
-        ) {
-            // The tinted top fades down into the page, like YouTube's own header; the bars above are transparent over it.
-            if (chromeAccent != null && !desktopLayoutHole) {
-                // Flat chromeTop behind the status bar, app bar and tab row, then the fade into the page starts right
-                // under the lowest of them (clamped gradient: above startY it is chromeTop, below endY the page colour).
-                // DesignColors is @Composable: read it here, not inside the draw lambda.
-                val pageColor = DesignColors.Surface
-                Box(
-                    Modifier.fillMaxSize().drawBehind {
-                        val top = chromeExtent.bottom
-                        drawRect(
-                            androidx.compose.ui.graphics.Brush.verticalGradient(
-                                0f to chromeTop, 1f to pageColor,
-                                startY = top, endY = top + 420.dp.toPx(),
-                            ),
-                        )
-                    },
-                )
-            }
-            // The strip under the status bar is chrome too: it lifts with the app bar and rail beneath it.
-            if (!desktopLayoutHole) {
-                Box(
-                    Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.safeDrawing)
-                        .background(chromeFlat ?: chromeTone(scrollHost.scrolled).scaleAlpha(0.88f)),
-                )
-            }
-            BoxWithConstraints(
-                Modifier.fillMaxSize().safeDrawingPadding(),
+            Box(
+                Modifier.fillMaxSize()
+                    .then(if (desktopLayoutHole) Modifier else Modifier.glassOverlayBackdrop(overlayHost))
+                    .then(if (desktopLayoutHole) Modifier else Modifier.background(DesignColors.Surface))
+                    // Every screen that shows the drawer's Menu button (nothing pushed) takes the edge swipe.
+                    .drawerEdgeGestureExclusion(!usesRail && !drawer.isOpen && !nowPlayingOpen && layers.isEmpty()),
             ) {
-                // The keyboard must not switch the layout: that re-composes the content and drops its state.
-                val layoutHeight = maxHeight + keyboardOverlap()
-                val railWindow = windowUsesRail(maxWidth, layoutHeight)
-                // Without the rail, desktop keeps the phone's mini player.
-                val playerBar = desktopLayoutHole && railWindow
-                val railStartsOpen = windowStartsRailOpen(maxWidth)
-                val railExpanded = railToggled ?: railStartsOpen
-                SideEffect { usesRail = railWindow }
-                var railStartsOpenSeen by remember { mutableStateOf(railStartsOpen) }
-                LaunchedEffect(railStartsOpen) {
-                    if (railStartsOpen != railStartsOpenSeen) {
-                        railStartsOpenSeen = railStartsOpen
-                        railToggled = null
-                    }
-                }
-                // design/final/home.html: landscape (or any window this wide) puts the tab row inline in the app bar.
-                val shellWidth = if (railWindow) maxWidth - DesignSpacing.RailExpandedWidth else maxWidth
-                val wide = shellWidth > layoutHeight && shellWidth >= 600.dp || shellWidth >= 650.dp
-                // Fully covering Now Playing is opaque: skip drawing the feed/mini-player under it
-                // (4× GPU overdraw). Draw them again as soon as the sheet peeks so dismiss reveals.
-                Box(
-                    Modifier.fillMaxSize()
-                        // Read at draw time (not composition) so the sheet's own first-frame peek report
-                        // keeps the shell visible while it rises, with no blank frame in between.
-                        .drawWithContent { if (!nowPlayingOpen || nowPlayingPeeking) drawContent() }
-                        // Not with the hole open (the box is empty then): desktop's a11y point
-                        // hit-test returns the first child containing the point, so even an empty
-                        // cleared node here would shadow Now Playing.
-                        .then(if (nowPlayingOpen && !shellHidden) Modifier.clearAndSetSemantics {} else Modifier),
-                ) {
-                    val selectSection: (AppSection) -> Unit = { selected ->
-                        // Donate and Telegram are actions, not screens.
-                        when (selected) {
-                            AppSection.Donate -> graph.openDonation?.invoke()
-                            AppSection.Telegram -> uriHandler.openUri(AppLinks(config).telegram)
-                            else -> openSection(selected)
-                        }
-                        scope.launch { drawer.close() }
-                    }
-                    val onCheckUpdate: (() -> Unit)? = graph.updates?.let {
-                        {
-                            checkingUpdate = true
-                            scope.launch { drawer.close() }
-                        }
-                    }
-                    val hazeState = rememberHazeState()
-                    val navFrame: @Composable (@Composable () -> Unit) -> Unit = if (railWindow) {
-                        { shell ->
-                            AppRail(
-                                rail = RailContent(
-                                    section = section,
-                                    sections = listedSections(catalogue != null, graph.guest, graph.openDonation != null),
-                                    appVersion = graph.appVersion,
-                                    premium = premium,
-                                    updateWaiting = graph.updates?.status?.collectAsStateWithLifecycle()?.value is AppUpdateStatus.Offered,
-                                    onCheckUpdate = onCheckUpdate,
-                                    websiteUrl = AppLinks(config).website,
-                                    onSelect = selectSection,
-                                ),
-                                expanded = railExpanded,
-                                onToggle = {
-                                    val expanded = !railExpanded
-                                    railToggled = expanded
-                                    scope.launch { graph.settings.put(AppSettings.railExpanded, expanded.toString()) }
-                                },
-                                coordinator = coordinator,
-                                surface = if (needsSurface && !nowPlayingOpen) graph.playerSurface else null,
-                                onExpandPlayer = {
-                                    graph.pip.nowPlayingOpen.value = true
-                                },
-                                chromeElevated = scrollHost.scrolled,
-                                content = shell,
-                            )
-                        }
-                    } else {
-                        { shell ->
-                            AppNavigationDrawer(
-                                drawerState = drawer,
-                                drawerContent = {
-                                    AppDrawer(
-                                        section = section,
-                                        appVersion = graph.appVersion,
-                                        guest = graph.guest,
-                                        showCatalogue = catalogue != null,
-                                        onSelect = selectSection,
-                                        premium = premium,
-                                        showDonate = graph.openDonation != null,
-                                        websiteUrl = AppLinks(config).website,
-                                        updates = graph.updates,
-                                        onCheckUpdate = onCheckUpdate,
-                                        open = drawer.isOpen,
-                                        startInset = WindowInsets.safeDrawing.asPaddingValues()
-                                            .calculateStartPadding(LocalLayoutDirection.current),
-                                        // Blur only while the sheet is open or moving: closed, it is off screen and costs nothing.
-                                        haze = if (!desktopLayoutHole && (drawer.targetValue == DrawerValue.Open || drawer.isAnimationRunning)) hazeState else null,
-                                    )
-                                },
-                                content = shell,
-                            )
-                        }
-                    }
-                    // Desktop docks the player as a bar under the rail and the content, on the rail's plane.
-                    val shellFrame: @Composable (@Composable () -> Unit) -> Unit = if (playerBar) {
-                        { shell ->
-                            Column(Modifier.fillMaxSize()) {
-                                Box(Modifier.weight(1f).fillMaxWidth()) { navFrame(shell) }
-                                if (queue.currentItem != null) {
-                                    DisposableEffect(Unit) { onDispose { miniHeightPx = 0 } }
-                                    DesktopPlayerBar(
-                                        coordinator,
-                                        surface = if (needsSurface && !nowPlayingOpen) graph.playerSurface else null,
-                                        background = chromeTone(scrollHost.scrolled),
-                                        onExpand = { graph.pip.nowPlayingOpen.value = true },
-                                        modifier = Modifier.onSizeChanged { miniHeightPx = it.height },
-                                    )
-                                }
-                            }
-                        }
-                    } else {
-                        navFrame
-                    }
-                    val shellContent: @Composable () -> Unit = {
-                        // Touch platforms scroll the toolbar row away (enter-always) while the tab row
-                        // stays pinned; with the tabs inline (wide) the bar carries them, so it stays put.
-                        // Only the tabbed sections collapse: without a tab row below, a vanishing toolbar
-                        // reads as lost context, not gained space.
-                        val collapsible = platformUsesTouch && !wide &&
-                            (section == AppSection.Discover || section == AppSection.Library)
-                        var toolbarHeightPx by remember { mutableStateOf(0) }
-                        var toolbarOffsetPx by remember { mutableStateOf(0f) }
-                        LaunchedEffect(section, discoverTab, layers.isEmpty(), collapsible) {
-                            toolbarOffsetPx = 0f
-                        }
-                        val collapseConnection = remember(collapsible) {
-                            object : NestedScrollConnection {
-                                override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                                    glassMotion.nudge(available.y)
-                                    if (!collapsible) return Offset.Zero
-                                    val previous = toolbarOffsetPx
-                                    toolbarOffsetPx = (previous + available.y).coerceIn(-toolbarHeightPx.toFloat(), 0f)
-                                    return Offset(0f, toolbarOffsetPx - previous)
-                                }
-                            }
-                        }
-                        // Sections whose screens scroll UNDER the app bar (they add LocalTopBarInset to their top padding),
-                        // so the bar is real glass over them. Pushed pages carry their own bars, so only the bare shell.
-                        val topBarGlass = !desktopLayoutHole && layers.isEmpty() && (
-                            section == AppSection.Discover || section == AppSection.Settings ||
-                                section == AppSection.Downloads || section == AppSection.PlayAgain ||
-                                section == AppSection.Library
-                            )
-                        CompositionLocalProvider(
-                            LocalGlassHaze provides (if (desktopLayoutHole) null else hazeState),
-                            LocalTopBarGlass provides topBarGlass,
-                            LocalScrollHost provides scrollHost,
-                            LocalAppBarSlot provides appBarSlot,
-                            LocalSnackbar provides showSnackbar,
-                            LocalScanController provides scanController,
-                            LocalOpenNavDrawer provides if (railWindow) null else { { scope.launch { drawer.open() } } },
-                            LocalDownloadLauncher provides downloadLauncher,
-                            LocalYtPlaylistActions provides ytPlaylistActions,
-                            LocalAvailableOffline provides availableOffline,
-                            LocalNavigateToSection provides { openSection(it) },
-                            LocalLibraryFolderReveal provides libraryReveal,
-                            LocalLibraryGroupReveal provides libraryGroupReveal,
-                            *songActions.provided(),
-                            LocalCaptchaResolver provides captchaResolver,
-                            LocalSignInResolver provides signInResolver,
-                        ) {
-                            DefaultDownloadLocationPrompt(graph)
-                            Scaffold(
-                                modifier = Modifier.nestedScroll(collapseConnection),
-                                containerColor = Color.Transparent,
-                                // The shell box above already pads safeDrawing; the Scaffold adds no insets.
-                                contentWindowInsets = WindowInsets(0),
-                                topBar = {
-                                    // Search and the detail pages carry their own app bars.
-                                    val replacementBar = appBarSlot.replacement
-                                    if (layers.isEmpty() && replacementBar != null) {
-                                        ElevatedBarColumn { replacementBar() }
-                                    } else if (layers.isEmpty()) {
-                                        // Library's tab row lives in its own body (it needs the loaded state),
-                                        // so the shell bar drops its shadow there and lets that row cast it —
-                                        // keeping bar + tabs one continuous elevated surface.
-                                        ElevatedBarColumn(bottomShadow = section != AppSection.Library) {
-                                            Box(
-                                                Modifier.clipToBounds().layout { measurable, constraints ->
-                                                    val placeable = measurable.measure(constraints)
-                                                    toolbarHeightPx = placeable.height
-                                                    val height = (placeable.height + toolbarOffsetPx).roundToInt().coerceAtLeast(0)
-                                                    layout(placeable.width, height) {
-                                                        placeable.place(0, toolbarOffsetPx.roundToInt())
-                                                    }
-                                                },
-                                            ) {
-                                                SectionAppBar(
-                                                    // YouTube shows its brand icon + name; the active
-                                                    // inner tab (Home, Music, ...) is already marked by the tab row.
-                                                    brand = BarBrand(
-                                                            icon = if (section == AppSection.Discover) RemixiaMark else if (section.hasBrandIcon) section.icon else null,
-                                                            name = stringResource(if (section == AppSection.Discover) Res.string.app_name else section.label),
-                                                    ),
-                                                    onMenu = if (railWindow) null else { { scope.launch { drawer.open() } } },
-                                                    onSearch = sectionSearch,
-                                                    // Inline tabs sit right after the title, so the slot
-                                                    // reserves the widest tab label — the tabs must not
-                                                    // shift when switching tabs re-titles the bar.
-                                                    inlineContent = if (section == AppSection.Discover && wide) {
-                                                        { DiscoverTabRow(discoverTab, inline = true, dragProgress = discoverDrag, tabs = discoverTabs) { discoverTab = it } }
-                                                    } else {
-                                                        null
-                                                    },
-                                                )
-                                            }
-                                            if (section == AppSection.Discover && !wide) {
-                                                DiscoverTabRow(discoverTab, dragProgress = discoverDrag, tabs = discoverTabs) { discoverTab = it }
-                                                // No hairline under the tabs when the chrome is one flat colour: it would split the bar from the page.
-                                                if (chromeAccent == null) HorizontalDivider(color = DesignColors.Divider)
-                                            }
-                                        }
-                                    }
-                                },
-                            ) { padding ->
-                                val screens = @Composable {
-                                    val currentSection = section
-                                    val destination: Any = layers.lastOrNull() ?: currentSection
-                                    // Pages push and pop; top-level sections cross over. The depth tells which.
-                                    val depth = layers.size
-                                    val lastDepth = remember { intArrayOf(depth) }
-                                    val pushing = depth > lastDepth[0]
-                                    val popping = depth < lastDepth[0]
-                                    SideEffect { lastDepth[0] = depth }
-                                    AnimatedContent(
-                                        destination,
-                                        Modifier.fillMaxSize(),
-                                        transitionSpec = {
-                                            when {
-                                                targetState.isSearchLayer() && !popping -> MusicoMotion.searchOpen()
-                                                popping && initialState.isSearchLayer() -> MusicoMotion.searchClose()
-                                                pushing -> MusicoMotion.pagePush()
-                                                popping -> MusicoMotion.pagePop()
-                                                else -> MusicoMotion.sectionSwap()
-                                            }
-                                        },
-                                        label = "pages",
-                                    ) { shown ->
-                                    val section = (shown as? AppSection) ?: currentSection
-                                    when (val top = shown as? AppLayer) {
-                                        is AppLayer.Search -> key(top) {
-                                            SearchScreen(
-                                                graph,
-                                                coordinator,
-                                                onBack = popLayer,
-                                                onOpen = openItem,
-                                                session = top.session,
-                                                onDeeplink = openDeeplink,
-                                            )
-                                        }
-                                        is AppLayer.LibrarySearch -> key(top) {
-                                            LibrarySearchScreen(
-                                                top.session,
-                                                coordinator,
-                                                onBack = popLayer,
-                                                onSearchOnline = searchOnline,
-                                            )
-                                        }
-                                        is AppLayer.Playlist -> key(top) {
-                                            PlaylistDetailScreen(
-                                                coordinator,
-                                                top.session,
-                                                onBack = popLayer,
-                                                onSearch = openSearch,
-                                                onDownload = openPlaylistDownload,
-                                            )
-                                        }
-                                        is AppLayer.PlaylistDownload -> key(top) {
-                                            PlaylistDownloadScreen(graph, top.session, onBack = popLayer)
-                                        }
-                                        is AppLayer.Channel -> key(top) {
-                                            ChannelDetailScreen(
-                                                coordinator,
-                                                top.session,
-                                                onBack = popLayer,
-                                                // A music artist page's search is music search, not YouTube.
-                                                onSearch = if (top.session.url.startsWith(MusicBrowsePrefix)) openMusicSearch else openSearch,
-                                                onOpen = openItem,
-                                                onDeeplink = openDeeplink,
-                                            )
-                                        }
-                                        is AppLayer.Feed -> key(top) {
-                                            FeedDetailScreen(
-                                                coordinator,
-                                                top.session,
-                                                onBack = popLayer,
-                                                onSearch = openSearch,
-                                                onOpen = openItem,
-                                                onDeeplink = openDeeplink,
-                                            )
-                                        }
-                                        is AppLayer.MusicBrowse -> key(top) {
-                                            MusicDetailScreen(
-                                                coordinator,
-                                                top.session,
-                                                onBack = popLayer,
-                                                onSearch = openMusicSearch,
-                                                onOpen = openItem,
-                                                onDeeplink = openDeeplink,
-                                                onDownload = openPlaylistDownload,
-                                            )
-                                        }
-                                        is AppLayer.Login -> key(top) {
-                                            YtLoginScreen(
-                                                graph,
-                                                top.state,
-                                                onBack = popLayer,
-                                                // Gate passed: drop the browser, then let the controller pull
-                                                // the account card, reload feeds, and stale the player page.
-                                                // (The switcher never fires this — popLayer is its signal.)
-                                                onComplete = {
-                                                    val resume = afterSignIn
-                                                    popLayer()
-                                                    accountController.onLoginComplete(resume)
-                                                },
-                                                switchAccount = top.switchAccount,
-                                            )
-                                        }
-                                        is AppLayer.Verify -> key(top) {
-                                            YtVerifyScreen(graph, top.state, onDone = popLayer)
-                                        }
-                                        // Saveable state (tab picks, folder crumbs, scroll positions) is
-                                        // kept per section while its content is out of composition —
-                                        // Library must come back on the tab and folder it was left on.
-                                        null -> sectionStateHolder.SaveableStateProvider(section.name) {
-                                            when (section) {
-                                                AppSection.Discover -> SwipeTabSwitcher(
-                                                    discoverTab,
-                                                    discoverTabs,
-                                                    onSelect = { discoverTab = it },
-                                                    onDragProgress = { discoverDrag = it },
-                                                    leadingEdgeReserve = NavDrawerEdgeReserve,
-                                                    onLeadingEdgeSwipe = if (railWindow) null else { { scope.launch { drawer.open() } } },
-                                                ) { current ->
-                                                    DiscoverFeed(
-                                                        graph,
-                                                        coordinator,
-                                                        current,
-                                                        localeEpoch,
-                                                        loginEpoch,
-                                                        discoverSessions,
-                                                        scope,
-                                                        signedIn = signedIn,
-                                                        profileReady = profileReady,
-                                                        account = account,
-                                                        onLogin = openLogin,
-                                                        onSignOut = { accountController.signOut() },
-                                                        onSwitchAccount = openSwitchAccount,
-                                                        onOpen = openItem,
-                                                        onDeeplink = openDeeplink,
-                                                        onSearch = openSearch,
-                                                    )
-                                                }
-                                                AppSection.Library -> LibraryScreen(graph, coordinator)
-                                                AppSection.PlayAgain -> PlayAgainScreen(graph, coordinator)
-                                                AppSection.Downloads -> DownloadsScreen(graph, coordinator)
-                                                AppSection.Settings -> SettingsScreen(
-                                                    graph,
-                                                    signedIn = signedIn,
-                                                    onLogin = openLogin,
-                                                )
-                                                AppSection.Feedback -> FeedbackScreen(graph, onDismiss = { onSection(AppSection.Discover) })
-                                                AppSection.Catalogue ->
-                                                    if (catalogue != null) catalogue() else ComingSoon(section)
-                                                else -> ComingSoon(section)
-                                            }
-                                        }
-                                    }
-                                    }
-                                }
-                                // [visible] false (search / a detail page is open): the bar folds away and fades instead of
-                                // vanishing, so the mini player and the content glide down rather than jump.
-                                // The content the floating bars blur. Only where the bars actually float over it: the
-                                // desktop layout stacks them below the content, so there they keep the flat glass.
-                                val barHaze = if (desktopLayoutHole) null else hazeState
-                                val mini: @Composable (Modifier) -> Unit = { mod ->
-                                    DisposableEffect(Unit) { onDispose { miniHeightPx = 0 } }
-                                    MiniPlayer(
-                                        coordinator,
-                                        surface = if (needsSurface && !nowPlayingOpen) graph.playerSurface else null,
-                                        onExpand = { graph.pip.nowPlayingOpen.value = true },
-                                        modifier = mod.onSizeChanged { miniHeightPx = it.height },
-                                        rise = sheetRise,
-                                        haze = barHaze,
-                                    )
-                                }
-                                if (desktopLayoutHole) {
-                                    Column(Modifier.fillMaxSize()) {
-                                        Column(
-                                            Modifier.weight(1f).fillMaxWidth().padding(padding)
-                                                .background(DesignColors.Surface),
-                                        ) { CompositionLocalProvider(LocalNestedBack provides nestedBack) { screens() } }
-                                        if (!railWindow) mini(Modifier.fillMaxWidth())
-                                    }
-                                } else {
-                                    val miniVisible = !railWindow && coordinator.player.queue.collectAsStateWithLifecycle().value.currentItem != null
-                                    val miniInset = if (miniVisible) with(LocalDensity.current) { miniHeightPx.toDp() } else 0.dp
-                                    // A screen reader takes a row painted over by the bar as visible, focusing it without
-                                    // scrolling and skipping its ⋮; with one on, the content ends above the bar instead.
-                                    val contentEndsAboveMini = rememberTouchExplorationEnabled()
-                                    Box(Modifier.fillMaxSize().onSizeChanged { sheetRise.heightPx = it.height.toFloat() }) {
-                                        // A glass-bar section's screens start at the very top and pad themselves by the bar's
-                                        // height (LocalTopBarInset), so they scroll under the blurred bar instead of stopping at it.
-                                        val barInset = padding.calculateTopPadding()
-                                        val layoutDir = LocalLayoutDirection.current
-                                        Column(
-                                            Modifier.fillMaxSize()
-                                                .padding(
-                                                    start = padding.calculateStartPadding(layoutDir),
-                                                    end = padding.calculateEndPadding(layoutDir),
-                                                    top = if (topBarGlass) 0.dp else barInset,
-                                                    bottom = padding.calculateBottomPadding(),
-                                                )
-                                                .padding(bottom = if (contentEndsAboveMini) miniInset else 0.dp),
-                                        ) {
-                                            CompositionLocalProvider(
-                                                LocalTopBarInset provides if (topBarGlass) barInset else 0.dp,
-                                                LocalMiniPlayerInset provides if (contentEndsAboveMini) 0.dp else miniInset,
-                                                LocalNestedBack provides nestedBack,
-                                            ) { screens() }
-                                        }
-                                        if (!railWindow) {
-                                            Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding()) {
-                                                mini(Modifier.fillMaxWidth())
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    // The rail and the drawer host the content at different tree positions: movable content
-                    // carries its remembered state across a switch instead of re-creating it.
-                    val latestShellContent by rememberUpdatedState(shellContent)
-                    val movableShell = remember { movableContentOf { latestShellContent() } }
-                    if (!shellHidden) shellFrame(movableShell)
-                }
-                UpdateDialog(graph, recheck = updateRecheck)
-                UpgradeSnackbar(graph, snackbarHostState)
-                if (checkingUpdate) {
-                    CheckUpdateDialog(graph) { found ->
-                        checkingUpdate = false
-                        if (found) updateRecheck++
-                    }
-                }
-            }
-            CompositionLocalProvider(
-                LocalSnackbar provides showSnackbar,
-                LocalScanController provides scanController,
-                LocalDownloadLauncher provides downloadLauncher,
-                LocalAvailableOffline provides availableOffline,
-                LocalYtPlaylistActions provides ytPlaylistActions,
-                LocalCaptchaResolver provides captchaResolver,
-                LocalSignInResolver provides signInResolver,
-                *songActions.provided(),
-            ) {
-                if (nowPlayingOpen) {
-                    NowPlayingScreen(
-                        graph,
-                        coordinator,
-                        onClose = {
-                            graph.pip.nowPlayingOpen.value = false
-                            nowPlayingPeeking = false
-                        },
-                        onPeek = { nowPlayingPeeking = it > 0.5f },
-                        rise = sheetRise,
-                        onLogin = {
-                            graph.pip.nowPlayingOpen.value = false
-                            nowPlayingPeeking = false
-                            openLogin()
-                        },
-                        onOpenChannel = { url, title ->
-                            graph.pip.nowPlayingOpen.value = false
-                            nowPlayingPeeking = false
-                            openItem(
-                                io.github.yeasirrifat.musico.dynamicengine.yt.YtFeedItem(
-                                    kind = io.github.yeasirrifat.musico.dynamicengine.yt.YtFeedItem.KIND_CHANNEL,
-                                    id = url,
-                                    title = title,
-                                    channelId = url,
-                                    url = url,
+                // The tinted top fades down into the page, like YouTube's own header; the bars above are transparent over it.
+                if (chromeAccent != null && !desktopLayoutHole) {
+                    // Flat chromeTop behind the status bar, app bar and tab row, then the fade into the page starts right
+                    // under the lowest of them (clamped gradient: above startY it is chromeTop, below endY the page colour).
+                    // DesignColors is @Composable: read it here, not inside the draw lambda.
+                    val pageColor = DesignColors.Surface
+                    Box(
+                        Modifier.fillMaxSize().drawBehind {
+                            val top = chromeExtent.bottom
+                            drawRect(
+                                androidx.compose.ui.graphics.Brush.verticalGradient(
+                                    0f to chromeTop, 1f to pageColor,
+                                    startY = top, endY = top + 420.dp.toPx(),
                                 ),
                             )
                         },
                     )
                 }
-                songActions.Dialogs()
-                DownloadDialogHost(graph, pendingDownload) { pendingDownload = null }
-                QuickDownloadHost(graph, pendingQuickDownload) { pendingQuickDownload = null }
-                QuickDownloadHost(graph, pendingFormatDownload?.first, pendingFormatDownload?.second) { pendingFormatDownload = null }
-                YtPlaylistHost(graph, ytPlaylistRequest) { ytPlaylistRequest = null }
+                // The strip under the status bar is chrome too: it lifts with the app bar and rail beneath it.
+                if (!desktopLayoutHole) {
+                    Box(
+                        Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.safeDrawing)
+                            .background(chromeFlat ?: chromeTone(scrollHost.scrolled).scaleAlpha(0.88f)),
+                    )
+                }
+                BoxWithConstraints(
+                    Modifier.fillMaxSize().safeDrawingPadding(),
+                ) {
+                    // The keyboard must not switch the layout: that re-composes the content and drops its state.
+                    val layoutHeight = maxHeight + keyboardOverlap()
+                    val railWindow = windowUsesRail(maxWidth, layoutHeight)
+                    // Without the rail, desktop keeps the phone's mini player.
+                    val playerBar = desktopLayoutHole && railWindow
+                    val railStartsOpen = windowStartsRailOpen(maxWidth)
+                    val railExpanded = railToggled ?: railStartsOpen
+                    SideEffect { usesRail = railWindow }
+                    var railStartsOpenSeen by remember { mutableStateOf(railStartsOpen) }
+                    LaunchedEffect(railStartsOpen) {
+                        if (railStartsOpen != railStartsOpenSeen) {
+                            railStartsOpenSeen = railStartsOpen
+                            railToggled = null
+                        }
+                    }
+                    // design/final/home.html: landscape (or any window this wide) puts the tab row inline in the app bar.
+                    val shellWidth = if (railWindow) maxWidth - DesignSpacing.RailExpandedWidth else maxWidth
+                    val wide = shellWidth > layoutHeight && shellWidth >= 600.dp || shellWidth >= 650.dp
+                    // Fully covering Now Playing is opaque: skip drawing the feed/mini-player under it
+                    // (4× GPU overdraw). Draw them again as soon as the sheet peeks so dismiss reveals.
+                    Box(
+                        Modifier.fillMaxSize()
+                            // Read at draw time (not composition) so the sheet's own first-frame peek report
+                            // keeps the shell visible while it rises, with no blank frame in between.
+                            .drawWithContent { if (!nowPlayingOpen || nowPlayingPeeking) drawContent() }
+                            // Not with the hole open (the box is empty then): desktop's a11y point
+                            // hit-test returns the first child containing the point, so even an empty
+                            // cleared node here would shadow Now Playing.
+                            .then(if (nowPlayingOpen && !shellHidden) Modifier.clearAndSetSemantics {} else Modifier),
+                    ) {
+                        val selectSection: (AppSection) -> Unit = { selected ->
+                            // Donate and Telegram are actions, not screens.
+                            when (selected) {
+                                AppSection.Donate -> graph.openDonation?.invoke()
+                                AppSection.Telegram -> uriHandler.openUri(AppLinks(config).telegram)
+                                else -> openSection(selected)
+                            }
+                            scope.launch { drawer.close() }
+                        }
+                        val onCheckUpdate: (() -> Unit)? = graph.updates?.let {
+                            {
+                                checkingUpdate = true
+                                scope.launch { drawer.close() }
+                            }
+                        }
+                            val navFrame: @Composable (@Composable () -> Unit) -> Unit = if (railWindow) {
+                            { shell ->
+                                AppRail(
+                                    rail = RailContent(
+                                        section = section,
+                                        sections = listedSections(catalogue != null, graph.guest, graph.openDonation != null),
+                                        appVersion = graph.appVersion,
+                                        premium = premium,
+                                        updateWaiting = graph.updates?.status?.collectAsStateWithLifecycle()?.value is AppUpdateStatus.Offered,
+                                        onCheckUpdate = onCheckUpdate,
+                                        websiteUrl = AppLinks(config).website,
+                                        onSelect = selectSection,
+                                    ),
+                                    expanded = railExpanded,
+                                    onToggle = {
+                                        val expanded = !railExpanded
+                                        railToggled = expanded
+                                        scope.launch { graph.settings.put(AppSettings.railExpanded, expanded.toString()) }
+                                    },
+                                    coordinator = coordinator,
+                                    surface = if (needsSurface && !nowPlayingOpen) graph.playerSurface else null,
+                                    onExpandPlayer = {
+                                        graph.pip.nowPlayingOpen.value = true
+                                    },
+                                    chromeElevated = scrollHost.scrolled,
+                                    content = shell,
+                                )
+                            }
+                        } else {
+                            { shell ->
+                                AppNavigationDrawer(
+                                    drawerState = drawer,
+                                    drawerContent = {
+                                        AppDrawer(
+                                            section = section,
+                                            appVersion = graph.appVersion,
+                                            guest = graph.guest,
+                                            showCatalogue = catalogue != null,
+                                            onSelect = selectSection,
+                                            premium = premium,
+                                            showDonate = graph.openDonation != null,
+                                            websiteUrl = AppLinks(config).website,
+                                            updates = graph.updates,
+                                            onCheckUpdate = onCheckUpdate,
+                                            open = drawer.isOpen,
+                                            startInset = WindowInsets.safeDrawing.asPaddingValues()
+                                                .calculateStartPadding(LocalLayoutDirection.current),
+                                        )
+                                    },
+                                    content = shell,
+                                )
+                            }
+                        }
+                        // Desktop docks the player as a bar under the rail and the content, on the rail's plane.
+                        val shellFrame: @Composable (@Composable () -> Unit) -> Unit = if (playerBar) {
+                            { shell ->
+                                Column(Modifier.fillMaxSize()) {
+                                    Box(Modifier.weight(1f).fillMaxWidth()) { navFrame(shell) }
+                                    if (queue.currentItem != null) {
+                                        DisposableEffect(Unit) { onDispose { miniHeightPx = 0 } }
+                                        DesktopPlayerBar(
+                                            coordinator,
+                                            surface = if (needsSurface && !nowPlayingOpen) graph.playerSurface else null,
+                                            background = chromeTone(scrollHost.scrolled),
+                                            onExpand = { graph.pip.nowPlayingOpen.value = true },
+                                            modifier = Modifier.onSizeChanged { miniHeightPx = it.height },
+                                        )
+                                    }
+                                }
+                            }
+                        } else {
+                            navFrame
+                        }
+                        val shellContent: @Composable () -> Unit = {
+                            // Touch platforms scroll the toolbar row away (enter-always) while the tab row
+                            // stays pinned; with the tabs inline (wide) the bar carries them, so it stays put.
+                            // Only the tabbed sections collapse: without a tab row below, a vanishing toolbar
+                            // reads as lost context, not gained space.
+                            val collapsible = platformUsesTouch && !wide &&
+                                (section == AppSection.Discover || section == AppSection.Library)
+                            var toolbarHeightPx by remember { mutableStateOf(0) }
+                            var toolbarOffsetPx by remember { mutableStateOf(0f) }
+                            LaunchedEffect(section, discoverTab, layers.isEmpty(), collapsible) {
+                                toolbarOffsetPx = 0f
+                            }
+                            val collapseConnection = remember(collapsible) {
+                                object : NestedScrollConnection {
+                                    override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                                        glassMotion.nudge(available.y)
+                                        if (!collapsible) return Offset.Zero
+                                        val previous = toolbarOffsetPx
+                                        toolbarOffsetPx = (previous + available.y).coerceIn(-toolbarHeightPx.toFloat(), 0f)
+                                        return Offset(0f, toolbarOffsetPx - previous)
+                                    }
+                                }
+                            }
+                            // Sections whose screens scroll UNDER the app bar (they add LocalTopBarInset to their top padding),
+                            // so the bar is real glass over them. Pushed pages carry their own bars, so only the bare shell.
+                            val topBarGlass = !desktopLayoutHole && layers.isEmpty() && (
+                                section == AppSection.Discover || section == AppSection.Settings ||
+                                    section == AppSection.Downloads || section == AppSection.PlayAgain ||
+                                    section == AppSection.Library
+                                )
+                            CompositionLocalProvider(
+                                LocalTopBarGlass provides topBarGlass,
+                                LocalScrollHost provides scrollHost,
+                                LocalAppBarSlot provides appBarSlot,
+                                LocalSnackbar provides showSnackbar,
+                                LocalScanController provides scanController,
+                                LocalOpenNavDrawer provides if (railWindow) null else { { scope.launch { drawer.open() } } },
+                                LocalDownloadLauncher provides downloadLauncher,
+                                LocalYtPlaylistActions provides ytPlaylistActions,
+                                LocalAvailableOffline provides availableOffline,
+                                LocalNavigateToSection provides { openSection(it) },
+                                LocalLibraryFolderReveal provides libraryReveal,
+                                LocalLibraryGroupReveal provides libraryGroupReveal,
+                                *songActions.provided(),
+                                LocalCaptchaResolver provides captchaResolver,
+                                LocalSignInResolver provides signInResolver,
+                            ) {
+                                DefaultDownloadLocationPrompt(graph)
+                                Scaffold(
+                                    modifier = Modifier.nestedScroll(collapseConnection),
+                                    containerColor = Color.Transparent,
+                                    // The shell box above already pads safeDrawing; the Scaffold adds no insets.
+                                    contentWindowInsets = WindowInsets(0),
+                                    topBar = {
+                                        // Search and the detail pages carry their own app bars.
+                                        val replacementBar = appBarSlot.replacement
+                                        if (layers.isEmpty() && replacementBar != null) {
+                                            ElevatedBarColumn { replacementBar() }
+                                        } else if (layers.isEmpty()) {
+                                            // Library's tab row lives in its own body (it needs the loaded state),
+                                            // so the shell bar drops its shadow there and lets that row cast it —
+                                            // keeping bar + tabs one continuous elevated surface.
+                                            ElevatedBarColumn(bottomShadow = section != AppSection.Library) {
+                                                Box(
+                                                    Modifier.clipToBounds().layout { measurable, constraints ->
+                                                        val placeable = measurable.measure(constraints)
+                                                        toolbarHeightPx = placeable.height
+                                                        val height = (placeable.height + toolbarOffsetPx).roundToInt().coerceAtLeast(0)
+                                                        layout(placeable.width, height) {
+                                                            placeable.place(0, toolbarOffsetPx.roundToInt())
+                                                        }
+                                                    },
+                                                ) {
+                                                    SectionAppBar(
+                                                        // YouTube shows its brand icon + name; the active
+                                                        // inner tab (Home, Music, ...) is already marked by the tab row.
+                                                        brand = BarBrand(
+                                                            icon = if (section == AppSection.Discover) RemixiaMark else if (section.hasBrandIcon) section.icon else null,
+                                                            name = stringResource(if (section == AppSection.Discover) Res.string.app_name else section.label),
+                                                        ),
+                                                        onMenu = if (railWindow) null else { { scope.launch { drawer.open() } } },
+                                                        onSearch = sectionSearch,
+                                                        // Inline tabs sit right after the title, so the slot
+                                                        // reserves the widest tab label — the tabs must not
+                                                        // shift when switching tabs re-titles the bar.
+                                                        inlineContent = if (section == AppSection.Discover && wide) {
+                                                            { DiscoverTabRow(discoverTab, inline = true, dragProgress = discoverDrag, tabs = discoverTabs) { discoverTab = it } }
+                                                        } else {
+                                                            null
+                                                        },
+                                                    )
+                                                }
+                                                if (section == AppSection.Discover && !wide) {
+                                                    DiscoverTabRow(discoverTab, dragProgress = discoverDrag, tabs = discoverTabs) { discoverTab = it }
+                                                    // No hairline under the tabs when the chrome is one flat colour: it would split the bar from the page.
+                                                    if (chromeAccent == null) HorizontalDivider(color = DesignColors.Divider)
+                                                }
+                                            }
+                                        }
+                                    },
+                                ) { padding ->
+                                    val screens = @Composable {
+                                        val currentSection = section
+                                        val destination: Any = layers.lastOrNull() ?: currentSection
+                                        // Pages push and pop; top-level sections cross over. The depth tells which.
+                                        val depth = layers.size
+                                        val lastDepth = remember { intArrayOf(depth) }
+                                        val pushing = depth > lastDepth[0]
+                                        val popping = depth < lastDepth[0]
+                                        SideEffect { lastDepth[0] = depth }
+                                        AnimatedContent(
+                                            destination,
+                                            Modifier.fillMaxSize(),
+                                            transitionSpec = {
+                                                when {
+                                                    targetState.isSearchLayer() && !popping -> MusicoMotion.searchOpen()
+                                                    popping && initialState.isSearchLayer() -> MusicoMotion.searchClose()
+                                                    pushing -> MusicoMotion.pagePush()
+                                                    popping -> MusicoMotion.pagePop()
+                                                    else -> MusicoMotion.sectionSwap()
+                                                }
+                                            },
+                                            label = "pages",
+                                        ) { shown ->
+                                            val section = (shown as? AppSection) ?: currentSection
+                                            when (val top = shown as? AppLayer) {
+                                                is AppLayer.Search -> key(top) {
+                                                    SearchScreen(
+                                                        graph,
+                                                        coordinator,
+                                                        onBack = popLayer,
+                                                        onOpen = openItem,
+                                                        session = top.session,
+                                                        onDeeplink = openDeeplink,
+                                                    )
+                                                }
+                                                is AppLayer.LibrarySearch -> key(top) {
+                                                    LibrarySearchScreen(
+                                                        top.session,
+                                                        coordinator,
+                                                        onBack = popLayer,
+                                                        onSearchOnline = searchOnline,
+                                                    )
+                                                }
+                                                is AppLayer.Playlist -> key(top) {
+                                                    PlaylistDetailScreen(
+                                                        coordinator,
+                                                        top.session,
+                                                        onBack = popLayer,
+                                                        onSearch = openSearch,
+                                                        onDownload = openPlaylistDownload,
+                                                    )
+                                                }
+                                                is AppLayer.PlaylistDownload -> key(top) {
+                                                    PlaylistDownloadScreen(graph, top.session, onBack = popLayer)
+                                                }
+                                                is AppLayer.Channel -> key(top) {
+                                                    ChannelDetailScreen(
+                                                        coordinator,
+                                                        top.session,
+                                                        onBack = popLayer,
+                                                        // A music artist page's search is music search, not YouTube.
+                                                        onSearch = if (top.session.url.startsWith(MusicBrowsePrefix)) openMusicSearch else openSearch,
+                                                        onOpen = openItem,
+                                                        onDeeplink = openDeeplink,
+                                                    )
+                                                }
+                                                is AppLayer.Feed -> key(top) {
+                                                    FeedDetailScreen(
+                                                        coordinator,
+                                                        top.session,
+                                                        onBack = popLayer,
+                                                        onSearch = openSearch,
+                                                        onOpen = openItem,
+                                                        onDeeplink = openDeeplink,
+                                                    )
+                                                }
+                                                is AppLayer.MusicBrowse -> key(top) {
+                                                    MusicDetailScreen(
+                                                        coordinator,
+                                                        top.session,
+                                                        onBack = popLayer,
+                                                        onSearch = openMusicSearch,
+                                                        onOpen = openItem,
+                                                        onDeeplink = openDeeplink,
+                                                        onDownload = openPlaylistDownload,
+                                                    )
+                                                }
+                                                is AppLayer.Login -> key(top) {
+                                                    YtLoginScreen(
+                                                        graph,
+                                                        top.state,
+                                                        onBack = popLayer,
+                                                        // Gate passed: drop the browser, then let the controller pull
+                                                        // the account card, reload feeds, and stale the player page.
+                                                        // (The switcher never fires this — popLayer is its signal.)
+                                                        onComplete = {
+                                                            val resume = afterSignIn
+                                                            popLayer()
+                                                            accountController.onLoginComplete(resume)
+                                                        },
+                                                        switchAccount = top.switchAccount,
+                                                    )
+                                                }
+                                                is AppLayer.Verify -> key(top) {
+                                                    YtVerifyScreen(graph, top.state, onDone = popLayer)
+                                                }
+                                                // Saveable state (tab picks, folder crumbs, scroll positions) is
+                                                // kept per section while its content is out of composition —
+                                                // Library must come back on the tab and folder it was left on.
+                                                null -> sectionStateHolder.SaveableStateProvider(section.name) {
+                                                    when (section) {
+                                                        AppSection.Discover -> SwipeTabSwitcher(
+                                                            discoverTab,
+                                                            discoverTabs,
+                                                            onSelect = { discoverTab = it },
+                                                            onDragProgress = { discoverDrag = it },
+                                                            leadingEdgeReserve = NavDrawerEdgeReserve,
+                                                            onLeadingEdgeSwipe = if (railWindow) null else { { scope.launch { drawer.open() } } },
+                                                        ) { current ->
+                                                            DiscoverFeed(
+                                                                graph,
+                                                                coordinator,
+                                                                current,
+                                                                localeEpoch,
+                                                                loginEpoch,
+                                                                discoverSessions,
+                                                                scope,
+                                                                signedIn = signedIn,
+                                                                profileReady = profileReady,
+                                                                account = account,
+                                                                onLogin = openLogin,
+                                                                onSignOut = { accountController.signOut() },
+                                                                onSwitchAccount = openSwitchAccount,
+                                                                onOpen = openItem,
+                                                                onDeeplink = openDeeplink,
+                                                                onSearch = openSearch,
+                                                            )
+                                                        }
+                                                        AppSection.Library -> LibraryScreen(graph, coordinator)
+                                                        AppSection.PlayAgain -> PlayAgainScreen(graph, coordinator)
+                                                        AppSection.Downloads -> DownloadsScreen(graph, coordinator)
+                                                        AppSection.Settings -> SettingsScreen(
+                                                            graph,
+                                                            signedIn = signedIn,
+                                                            onLogin = openLogin,
+                                                        )
+                                                        AppSection.Feedback -> FeedbackScreen(graph, onDismiss = { onSection(AppSection.Discover) })
+                                                        AppSection.Catalogue ->
+                                                            if (catalogue != null) catalogue() else ComingSoon(section)
+                                                        else -> ComingSoon(section)
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                    // [visible] false (search / a detail page is open): the bar folds away and fades instead of
+                                    // vanishing, so the mini player and the content glide down rather than jump.
+val mini: @Composable (Modifier) -> Unit = { mod ->
+                                        DisposableEffect(Unit) { onDispose { miniHeightPx = 0 } }
+                                        MiniPlayer(
+                                            coordinator,
+                                            surface = if (needsSurface && !nowPlayingOpen) graph.playerSurface else null,
+                                            onExpand = { graph.pip.nowPlayingOpen.value = true },
+                                            modifier = mod.onSizeChanged { miniHeightPx = it.height },
+                                            rise = sheetRise,
+)
+                                    }
+                                    if (desktopLayoutHole) {
+                                        Column(Modifier.fillMaxSize()) {
+                                            Column(
+                                                Modifier.weight(1f).fillMaxWidth().padding(padding)
+                                                    .background(DesignColors.Surface),
+                                            ) { CompositionLocalProvider(LocalNestedBack provides nestedBack) { screens() } }
+                                            if (!railWindow) mini(Modifier.fillMaxWidth())
+                                        }
+                                    } else {
+                                        val miniVisible = !railWindow && coordinator.player.queue.collectAsStateWithLifecycle().value.currentItem != null
+                                        val miniInset = if (miniVisible) with(LocalDensity.current) { miniHeightPx.toDp() } else 0.dp
+                                        // A screen reader takes a row painted over by the bar as visible, focusing it without
+                                        // scrolling and skipping its ⋮; with one on, the content ends above the bar instead.
+                                        val contentEndsAboveMini = rememberTouchExplorationEnabled()
+                                        Box(Modifier.fillMaxSize().onSizeChanged { sheetRise.heightPx = it.height.toFloat() }) {
+                                            // A glass-bar section's screens start at the very top and pad themselves by the bar's
+                                            // height (LocalTopBarInset), so they scroll under the blurred bar instead of stopping at it.
+                                            val barInset = padding.calculateTopPadding()
+                                            val layoutDir = LocalLayoutDirection.current
+                                            Column(
+                                                Modifier.fillMaxSize()
+                                                    .padding(
+                                                        start = padding.calculateStartPadding(layoutDir),
+                                                        end = padding.calculateEndPadding(layoutDir),
+                                                        top = if (topBarGlass) 0.dp else barInset,
+                                                        bottom = padding.calculateBottomPadding(),
+                                                    )
+                                                    .padding(bottom = if (contentEndsAboveMini) miniInset else 0.dp),
+                                            ) {
+                                                CompositionLocalProvider(
+                                                    LocalTopBarInset provides if (topBarGlass) barInset else 0.dp,
+                                                    LocalMiniPlayerInset provides if (contentEndsAboveMini) 0.dp else miniInset,
+                                                    LocalNestedBack provides nestedBack,
+                                                ) { screens() }
+                                            }
+                                            if (!railWindow) {
+                                                Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding()) {
+                                                    mini(Modifier.fillMaxWidth())
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        // The rail and the drawer host the content at different tree positions: movable content
+                        // carries its remembered state across a switch instead of re-creating it.
+                        val latestShellContent by rememberUpdatedState(shellContent)
+                        val movableShell = remember { movableContentOf { latestShellContent() } }
+                        if (!shellHidden) shellFrame(movableShell)
+                    }
+                    UpdateDialog(graph, recheck = updateRecheck)
+                    UpgradeSnackbar(graph, snackbarHostState)
+                    if (checkingUpdate) {
+                        CheckUpdateDialog(graph) { found ->
+                            checkingUpdate = false
+                            if (found) updateRecheck++
+                        }
+                    }
+                }
+                CompositionLocalProvider(
+                    LocalSnackbar provides showSnackbar,
+                    LocalScanController provides scanController,
+                    LocalDownloadLauncher provides downloadLauncher,
+                    LocalAvailableOffline provides availableOffline,
+                    LocalYtPlaylistActions provides ytPlaylistActions,
+                    LocalCaptchaResolver provides captchaResolver,
+                    LocalSignInResolver provides signInResolver,
+                    *songActions.provided(),
+                ) {
+                    if (nowPlayingOpen) {
+                        NowPlayingScreen(
+                            graph,
+                            coordinator,
+                            onClose = {
+                                graph.pip.nowPlayingOpen.value = false
+                                nowPlayingPeeking = false
+                            },
+                            onPeek = { nowPlayingPeeking = it > 0.5f },
+                            rise = sheetRise,
+                            onLogin = {
+                                graph.pip.nowPlayingOpen.value = false
+                                nowPlayingPeeking = false
+                                openLogin()
+                            },
+                            onOpenChannel = { url, title ->
+                                graph.pip.nowPlayingOpen.value = false
+                                nowPlayingPeeking = false
+                                openItem(
+                                    io.github.yeasirrifat.musico.dynamicengine.yt.YtFeedItem(
+                                        kind = io.github.yeasirrifat.musico.dynamicengine.yt.YtFeedItem.KIND_CHANNEL,
+                                        id = url,
+                                        title = title,
+                                        channelId = url,
+                                        url = url,
+                                    ),
+                                )
+                            },
+                        )
+                    }
+                    songActions.Dialogs()
+                    DownloadDialogHost(graph, pendingDownload) { pendingDownload = null }
+                    QuickDownloadHost(graph, pendingQuickDownload) { pendingQuickDownload = null }
+                    QuickDownloadHost(graph, pendingFormatDownload?.first, pendingFormatDownload?.second) { pendingFormatDownload = null }
+                    YtPlaylistHost(graph, ytPlaylistRequest) { ytPlaylistRequest = null }
+                }
+                // Last, so messages land over everything — the shell, Now Playing — whichever screen is up.
+                Box(Modifier.fillMaxSize()) {
+                    val snackbarLift = if (nowPlayingOpen) 0.dp else with(LocalDensity.current) { miniHeightPx.toDp() }
+                    SnackbarHost(
+                        snackbarHostState,
+                        Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = snackbarLift),
+                    ) { data -> SwipeableSnackbar(data) }
+                }
             }
-            // Last, so messages land over everything — the shell, Now Playing — whichever screen is up.
-            Box(Modifier.fillMaxSize()) {
-                val snackbarLift = if (nowPlayingOpen) 0.dp else with(LocalDensity.current) { miniHeightPx.toDp() }
-                SnackbarHost(
-                    snackbarHostState,
-                    Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = snackbarLift),
-                ) { data -> SwipeableSnackbar(data) }
-            }
-        }
         }
     }
 }

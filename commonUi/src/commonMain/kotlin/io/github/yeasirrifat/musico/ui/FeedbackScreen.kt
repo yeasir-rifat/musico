@@ -110,7 +110,7 @@ internal fun FeedbackScreen(graph: AppGraph, onDismiss: () -> Unit) {
     val info = FeedbackInfo(
         deviceId = deviceId,
         app = listOfNotNull(
-            "Remixia" +(graph.appVersionName?.let { name -> " $name" + (graph.appVersionCode?.let { " ($it)" } ?: "") } ?: ""),
+            "Remixia" + (graph.appVersionName?.let { name -> " $name" + (graph.appVersionCode?.let { " ($it)" } ?: "") } ?: ""),
             graph.platformInfo,
         ).joinToString(" · "),
         engine = bundles?.let { "engine ${it.reportedEngine ?: "-"} · player ${it.reportedPlayer ?: "-"}" },

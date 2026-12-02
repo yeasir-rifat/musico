@@ -1,8 +1,8 @@
 package io.github.yeasirrifat.musico.telemetry
 
+import io.github.yeasirrifat.musico.remoteconfig.RemoteConfig
 import io.sentry.kotlin.multiplatform.Sentry
 import io.sentry.kotlin.multiplatform.protocol.User
-import io.github.yeasirrifat.musico.remoteconfig.RemoteConfig
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlin.concurrent.Volatile

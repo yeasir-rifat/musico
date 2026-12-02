@@ -5,7 +5,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,7 +35,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import dev.chrisbanes.haze.HazeState
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -120,16 +118,11 @@ fun AppDrawer(
     open: Boolean = false,
     /** The window inset the drawer's parent pads at its start: the sheet reaches under it, or a closed drawer leaves only the parent, not the window. */
     startInset: Dp = 0.dp,
-    /** The shell content to blur behind the sheet while it is open or moving; null keeps the flat translucent fill. */
-    haze: HazeState? = null,
 ) {
     val tone = DrawerBlack
     ModalDrawerSheet(
-        modifier = Modifier.offset(x = -startInset).width(DrawerSheetWidth + startInset)
-            // Real glass: the page behind the sheet, blurred and tinted. Dense enough (72%) that the labels stay crisp
-            // over a busy feed, light enough that its colours still read through.
-            .then(if (haze != null) Modifier.glassBackdrop(haze, tone, GlassTier.Panel, tint = 0.72f) else Modifier),
-        drawerContainerColor = if (haze != null) Color.Transparent else tone.copy(alpha = 0.88f),
+        modifier = Modifier.offset(x = -startInset).width(DrawerSheetWidth + startInset),
+        drawerContainerColor = tone,
         drawerShape = RoundedCornerShape(0.dp),
         windowInsets = WindowInsets(0),
     ) {

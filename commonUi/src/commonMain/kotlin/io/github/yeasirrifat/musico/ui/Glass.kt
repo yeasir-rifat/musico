@@ -28,7 +28,6 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import dev.chrisbanes.haze.HazeState
 
 /*
  * The app's surfaces: solid, opaque fills with a hairline outline. No blur, sheen or highlights; the helpers keep
@@ -72,9 +71,6 @@ internal fun Modifier.glassPressGlow(shape: Shape): Modifier = this
 internal fun Modifier.liquidGlass(
     shape: Shape,
     tone: () -> Color,
-    opacity: Float = 1f,
-    haze: HazeState? = null,
-    flow: Boolean = false,
 ): Modifier = glassSurface(shape, tone)
 
 @Composable
@@ -188,10 +184,6 @@ internal fun Modifier.glassBottomEdge(alpha: () -> Float = { 1f }): Modifier {
     }
 }
 
-internal enum class GlassTier { Chrome, Panel, Overlay }
-
-internal val LocalGlassHaze = staticCompositionLocalOf<HazeState?> { null }
-
 /** True while the shell lets the active screen scroll under its app bar. */
 internal val LocalTopBarGlass = staticCompositionLocalOf { false }
 
@@ -201,27 +193,9 @@ internal val LocalTopBarGlass = staticCompositionLocalOf { false }
  */
 internal val LocalTopBarInset = compositionLocalOf { 0.dp }
 
-/** A bar's backdrop: [tone], opaque. */
-@Suppress("UNUSED_PARAMETER")
-@Composable
-internal fun Modifier.glassBackdrop(
-    haze: HazeState?,
-    tone: Color,
-    tier: GlassTier = GlassTier.Chrome,
-    tint: Float = 1f,
-): Modifier = background(tone)
-
-internal val LocalCardHaze = staticCompositionLocalOf<HazeState?> { null }
-
 @Composable
 internal fun AmbientGlassBackdrop(content: @Composable () -> Unit) = content()
 
 /** A settings card: [tone] with a hairline outline. */
 @Composable
-internal fun Modifier.glassPanel(
-    shape: Shape,
-    tone: Color,
-    haze: HazeState?,
-    opacity: Float = 1f,
-    sheenHeight: Dp = Dp.Unspecified,
-): Modifier = glassSurface(shape, tone)
+internal fun Modifier.glassPanel(shape: Shape, tone: Color): Modifier = glassSurface(shape, tone)
