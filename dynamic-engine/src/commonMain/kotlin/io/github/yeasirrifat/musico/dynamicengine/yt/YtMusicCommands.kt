@@ -12,42 +12,6 @@ import kmpcommon.log.Logger
  * WEB player path; this surface is catalog only.
  */
 
-/** The Music Home feed (first page or a [YtFeedPage.continuation]). The engine owns the browseId
- *  (FEmusic_home) — the region's music home: regional charts / start-radio cold, personalized warmed. */
-suspend fun DynamicEngineManager.extractMusicHome(
-    continuation: String? = null,
-    logger: Logger? = null,
-    /** A user reload: re-scrape the session first. */
-    refresh: Boolean = false,
-): YtFeedPage = feedCommand("ytmusic/home", logger.cmd("extractMusicHome", "continuation" to continuation.crumbToken())) { w ->
-    w.optionalField("continuation", continuation)
-    if (refresh) w.name("refresh").value(true)
-}
-
-/** The Music Explore feed (FEmusic_explore — new releases, moods & genres, charts entry points). */
-suspend fun DynamicEngineManager.extractMusicExplore(
-    continuation: String? = null,
-    logger: Logger? = null,
-): YtFeedPage = feedCommand("ytmusic/explore", logger.cmd("extractMusicExplore", "continuation" to continuation.crumbToken())) { w ->
-    w.optionalField("continuation", continuation)
-}
-
-/** The Music New releases feed (FEmusic_new_releases — new albums & singles). */
-suspend fun DynamicEngineManager.extractMusicNewReleases(
-    continuation: String? = null,
-    logger: Logger? = null,
-): YtFeedPage = feedCommand("ytmusic/new-releases", logger.cmd("extractMusicNewReleases", "continuation" to continuation.crumbToken())) { w ->
-    w.optionalField("continuation", continuation)
-}
-
-/** The Music Charts feed (FEmusic_charts — the region's charts, region from the engine locale). */
-suspend fun DynamicEngineManager.extractMusicCharts(
-    continuation: String? = null,
-    logger: Logger? = null,
-): YtFeedPage = feedCommand("ytmusic/charts", logger.cmd("extractMusicCharts", "continuation" to continuation.crumbToken())) { w ->
-    w.optionalField("continuation", continuation)
-}
-
 /**
  * The signed-in Music Library (first page or a continuation). Fresh = the mixed landing (the user's
  * playlists, artists, profiles). A returned [YtFeedPage.chips] token narrows to one shelf type
