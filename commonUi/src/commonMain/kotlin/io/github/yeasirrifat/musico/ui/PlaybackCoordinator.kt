@@ -163,9 +163,21 @@ class PlaybackCoordinator(
     private var lastRequest: QueueRequest? = null
     private var lastRequestQueueId: String? = null
 
+    /** Play [video] now with its related videos as "Up next", loading as it plays — YouTube's watch page. */
+    fun playWithUpNext(video: YtFeedItem) {
+        val items = listOf(video.toYtMedia())
+        startOnce(queueRequest(QueueOrigin.Single, items, 0, "related:${video.id}")) {
+            player.setQueue(
+                items,
+                source = NextQueueSource.related(graph.engines, video.id, log?.fork("queue-source")),
+                origin = QueueOrigin.Single,
+            )
+        }
+    }
+
     /** Play [video] now with its radio (a YouTube Mix) as the rest of the queue, loading as it plays;
      *  its related videos when YouTube has no radio for it. */
-    fun playNow(video: YtFeedItem) {
+    fun startRadio(video: YtFeedItem) {
         val items = listOf(video.toYtMedia())
         startOnce(queueRequest(QueueOrigin.Radio, items, 0, "radio:${video.id}")) {
             player.setQueue(

@@ -902,11 +902,7 @@ private fun itemClick(
     YtFeedItem.KIND_VIDEO -> ({
         when {
             onPlayItem != null -> onPlayItem(item)
-            section.playMode == YtSection.PLAY_QUEUE -> {
-                val videos = section.items.filter { it.kind == YtFeedItem.KIND_VIDEO }
-                coordinator.playAll(videos, startIndex = videos.indexOfFirst { it.id == item.id }.coerceAtLeast(0))
-            }
-            else -> coordinator.playNow(item)
+            else -> coordinator.playWithUpNext(item)
         }
     })
     YtFeedItem.KIND_PLAYLIST, YtFeedItem.KIND_CHANNEL, YtFeedItem.KIND_TAG -> onOpen?.let { { it(item) } }
@@ -932,7 +928,7 @@ private fun itemActions(item: YtFeedItem, coordinator: PlaybackCoordinator): Ite
         if (item.kind == YtFeedItem.KIND_VIDEO) {
             buildList {
                 add(stringResource(Res.string.menu_play_single) to { coordinator.playSingle(item) })
-                add(stringResource(Res.string.menu_start_radio) to { coordinator.playNow(item) })
+                add(stringResource(Res.string.menu_start_radio) to { coordinator.startRadio(item) })
                 add(stringResource(Res.string.queue_next) to { coordinator.playNext(item) })
                 add(stringResource(Res.string.queue_last) to { coordinator.playLater(item) })
                 if (ytPlaylists != null) {

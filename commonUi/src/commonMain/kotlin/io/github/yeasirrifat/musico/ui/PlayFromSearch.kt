@@ -32,7 +32,7 @@ suspend fun PlaybackCoordinator.playFromSearch(query: String, focus: SearchFocus
         val video = pick.takeIf { it.kind == YtFeedItem.KIND_VIDEO }
             ?: results.firstOrNull { it.kind == YtFeedItem.KIND_VIDEO }
             ?: return false
-        playNow(video)
+        playWithUpNext(video)
         return true
     }
     val page = if (url.startsWith(MusicBrowsePrefix)) {
@@ -43,7 +43,7 @@ suspend fun PlaybackCoordinator.playFromSearch(query: String, focus: SearchFocus
     val songs = page.items().filter { it.kind == YtFeedItem.KIND_VIDEO }
     if (songs.isEmpty()) return false
     if (pick.kind == YtFeedItem.KIND_CHANNEL) {
-        playNow(songs.first())
+        playWithUpNext(songs.first())
     } else {
         playAll(songs, source = NextQueueSource.playlist(engines, url, songs, page.pageHeader?.itemCount, log?.fork("queue-source")))
     }

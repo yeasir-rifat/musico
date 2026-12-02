@@ -3229,7 +3229,7 @@ private fun queueItemActions(coordinator: PlaybackCoordinator, index: Int, item:
     return ItemActions(
         buildList {
             val video = coordinator.downloadable(item)
-            if (video != null) add(startRadio to { coordinator.playNow(video) })
+            if (video != null) add(startRadio to { coordinator.startRadio(video) })
             if (!current) {
                 add(
                     playNext to { player.moveToPlayNext(index) },
