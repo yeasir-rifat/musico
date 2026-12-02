@@ -161,7 +161,6 @@ import io.github.yeasirrifat.musico.ui.resources.section_library
 import io.github.yeasirrifat.musico.ui.resources.section_play_again
 import io.github.yeasirrifat.musico.ui.resources.section_settings
 import io.github.yeasirrifat.musico.ui.resources.section_telegram
-import io.github.yeasirrifat.musico.ui.resources.section_yt_music
 import io.github.yeasirrifat.musico.ui.resources.signin_button
 import io.github.yeasirrifat.musico.ui.resources.tab_account_library
 import io.github.yeasirrifat.musico.ui.resources.tab_home
@@ -169,7 +168,6 @@ import io.github.yeasirrifat.musico.ui.resources.tab_music
 import io.github.yeasirrifat.musico.ui.resources.tab_recommended
 import io.github.yeasirrifat.musico.ui.resources.tab_top_tracks
 import io.github.yeasirrifat.musico.ui.resources.yt_playlist_sign_in
-import io.github.yeasirrifat.musico.ui.resources.ytmusic_bar_title
 import kmpcommon.log.Logger
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
@@ -187,7 +185,6 @@ import kotlin.math.roundToInt
 /** [key] is what a restart resumes by: fixed, shared with the Rust app, never renamed. */
 enum class AppSection(val key: String, val label: StringResource, val icon: ImageVector, val group: Int) {
     Discover("discover", Res.string.section_discover, YoutubeBrandIcon, 0),
-    YtMusic("ytmusic", Res.string.section_yt_music, YoutubeMusicBrandIcon, 0),
     Library("library", Res.string.section_library, Icons.Outlined.LibraryMusic, 0),
     PlayAgain("play_again", Res.string.section_play_again, Icons.Outlined.History, 1),
     Downloads("downloads", Res.string.section_downloads, Icons.Outlined.FileDownload, 1),
@@ -227,7 +224,7 @@ private val QueueActions = setOf(LinkAction.QUEUE_NEXT, LinkAction.QUEUE_LAST)
 private val DownloadActions = setOf(LinkAction.DOWNLOAD, LinkAction.DOWNLOAD_M4A, LinkAction.DOWNLOAD_MP3)
 
 /** The sections a restart resumes; anything else (Settings, Downloads, …) resumes the last of these. */
-private val ResumableSections = setOf(AppSection.Discover, AppSection.Library, AppSection.YtMusic)
+private val ResumableSections = setOf(AppSection.Discover, AppSection.Library)
 
 /** The section state a shell hands to [App]: starts on the last resumable section the user had open. */
 @Composable
@@ -413,8 +410,6 @@ private fun AppRoot(
         val snackbarHostState = remember { SnackbarHostState() }
         // Snackbars sit above the mini player, which is drawn deep in the shell.
         var miniHeightPx by remember { mutableIntStateOf(0) }
-        // YouTube Music's bottom bar (Home · Search · Library) sits under the mini player; the content ends above both.
-        var ytNavHeightPx by remember { mutableIntStateOf(0) }
         val showSnackbar: (String) -> Unit = { message ->
             scope.launch {
                 snackbarHostState.currentSnackbarData?.dismiss()
@@ -485,13 +480,6 @@ private fun AppRoot(
         // Discover feeds cache per browseId — switching tab or navigating away and back must show
         // the already-loaded feed at its old scroll position, not reload it.
         val discoverSessions = remember { mutableMapOf<String, FeedSession>() }
-        // YT Music's per-tab feed cache — same lifetime/locale rules as Discover's above.
-        val ytMusicSessions = remember { mutableMapOf<YtMusicTab, FeedSession>() }
-        // The YT Music page the bottom bar shows: Home or Library, resumed from the last visit.
-        val ytMusicTab = remember {
-            val saved = graph.settings.flow(AppSettings.lastYtMusicTab).value
-            androidx.compose.runtime.mutableStateOf(if (saved == YtMusicTab.Library.key && !graph.guest) YtMusicTab.Library else YtMusicTab.Home)
-        }
         // The content locale decides what every feed CONTAINS and the language of its
         // server-composed text — but it lives in the ENGINE, so the app only hears "it changed"
         // ([AppGraph.localeEpoch], bumped by the Settings pickers) and throws the cached pages
@@ -503,8 +491,6 @@ private fun AppRoot(
         remember(localeEpoch, loginEpoch) {
             discoverSessions.values.forEach { it.close() }
             discoverSessions.clear()
-            ytMusicSessions.values.forEach { it.close() }
-            ytMusicSessions.clear()
         }
         // Each section retains its OWN layer stack: the drawer switches sections laterally — no
         // push, no clear — so Discover's search/results/detail pages survive a trip through
@@ -619,7 +605,7 @@ private fun AppRoot(
                 onDispose { remove() }
             }
         }
-        // YT Music's search (its own stack): a music SearchSession over ytmusic/search, single-instance
+        // Music search (a music artist/album page's search): a music SearchSession over ytmusic/search, single-instance
         // the same way.
         val openMusicSearch: () -> Unit = {
             val existing = layers.indexOfFirst { it is AppLayer.Search }
@@ -723,10 +709,9 @@ private fun AppRoot(
             }
         }
         // Each section's own search flow, for the app bar's search icon and the Ctrl/Cmd+F hotkey
-        // alike: YouTube on Discover, music on YT Music, local files on Library, none elsewhere.
+        // alike: YouTube on Discover, local files on Library, none elsewhere.
         val sectionSearch: (() -> Unit)? = when {
             section == AppSection.Discover -> openSearch
-            section == AppSection.YtMusic -> openMusicSearch
             section == AppSection.Library && graph.mediaStore != null -> openLibrarySearch
             else -> null
         }
@@ -935,18 +920,14 @@ private fun AppRoot(
         // bar, the rail and the status-bar strip read it. (Content never touches them directly.)
         val scrollHost = remember { ScrollHost() }
         val appBarSlot = remember { AppBarSlot() }
-        // YouTube Music's top chrome (status-bar strip, app bar, tab row) takes the color of the playing art,
-        // like the mini player and the notification/status area above it, instead of staying black.
-        // Every top-level section gets the wash (not only YouTube Music), so the status bar never reads as a flat
-        // black strip: the playing art's colour when something plays, else a soft accent wash. Music keeps the
-        // stronger tint it always had; the other sections take a gentler one so their content stays calm.
-        val musicChrome = section == AppSection.YtMusic
-        val chromeAccent = if (layers.isEmpty() && (musicChrome || !desktopLayoutHole)) {
+        // Every top-level section's chrome (status-bar strip, app bar, tab row) takes a wash, so the status bar
+        // never reads as a flat black strip: the playing art's colour when something plays, else a soft accent wash.
+        val chromeAccent = if (layers.isEmpty() && !desktopLayoutHole) {
             val art = queue.currentItem?.displayThumbnailUrl
             val tint by rememberArtTint(art)
             when {
                 art != null -> tint
-                // Nothing playing: one soft wash, the same in YouTube, YouTube Music and My Music.
+                // Nothing playing: one soft wash, the same in every section.
                 DesignColors.isDark -> Color.hsv(0f, 0.42f, 0.30f)
                 else -> Color.hsv(0f, 0.09f, 0.97f)
             }
@@ -1146,7 +1127,7 @@ private fun AppRoot(
                         // Only the tabbed sections collapse: without a tab row below, a vanishing toolbar
                         // reads as lost context, not gained space.
                         val collapsible = platformUsesTouch && !wide &&
-                            (section == AppSection.Discover || section == AppSection.YtMusic || section == AppSection.Library)
+                            (section == AppSection.Discover || section == AppSection.Library)
                         var toolbarHeightPx by remember { mutableStateOf(0) }
                         var toolbarOffsetPx by remember { mutableStateOf(0f) }
                         LaunchedEffect(section, discoverTab, layers.isEmpty(), collapsible) {
@@ -1168,7 +1149,7 @@ private fun AppRoot(
                         val topBarGlass = !desktopLayoutHole && layers.isEmpty() && (
                             section == AppSection.Discover || section == AppSection.Settings ||
                                 section == AppSection.Downloads || section == AppSection.PlayAgain ||
-                                section == AppSection.Library || section == AppSection.YtMusic
+                                section == AppSection.Library
                             )
                         CompositionLocalProvider(
                             LocalGlassHaze provides (if (desktopLayoutHole) null else hazeState),
@@ -1203,7 +1184,7 @@ private fun AppRoot(
                                         // Library's tab row lives in its own body (it needs the loaded state),
                                         // so the shell bar drops its shadow there and lets that row cast it —
                                         // keeping bar + tabs one continuous elevated surface.
-                                        ElevatedBarColumn(bottomShadow = section != AppSection.Library && section != AppSection.YtMusic) {
+                                        ElevatedBarColumn(bottomShadow = section != AppSection.Library) {
                                             Box(
                                                 Modifier.clipToBounds().layout { measurable, constraints ->
                                                     val placeable = measurable.measure(constraints)
@@ -1214,23 +1195,15 @@ private fun AppRoot(
                                                     }
                                                 },
                                             ) {
-                                                val music = section == AppSection.YtMusic
                                                 SectionAppBar(
                                                     // YouTube shows its brand icon + name; the active
                                                     // inner tab (Home, Music, ...) is already marked by the tab row.
                                                     brand = BarBrand(
                                                         icon = if (section.hasBrandIcon) section.icon else null,
-                                                        name = stringResource(if (music) Res.string.ytmusic_bar_title else section.label),
-                                                        music = music,
+                                                        name = stringResource(section.label),
                                                     ),
                                                     onMenu = if (railWindow) null else { { scope.launch { drawer.open() } } },
                                                     onSearch = sectionSearch,
-                                                    profile = {
-                                                        YtMusicProfileButton(
-                                                            account = account,
-                                                            onProfile = { if (!railWindow) scope.launch { drawer.open() } },
-                                                        )
-                                                    },
                                                     // Inline tabs sit right after the title, so the slot
                                                     // reserves the widest tab label — the tabs must not
                                                     // shift when switching tabs re-titles the bar.
@@ -1388,19 +1361,6 @@ private fun AppRoot(
                                                         onSearch = openSearch,
                                                     )
                                                 }
-                                                AppSection.YtMusic -> YtMusicScreen(
-                                                    graph,
-                                                    coordinator,
-                                                    ytMusicSessions,
-                                                    localeEpoch + loginEpoch,
-                                                    scope,
-                                                    tab = ytMusicTab.value,
-                                                    onTab = { ytMusicTab.value = it },
-                                                    signedIn = signedIn,
-                                                    onLogin = openLogin,
-                                                    onOpen = openItem,
-                                                    onDeeplink = openDeeplink,
-                                                )
                                                 AppSection.Library -> LibraryScreen(graph, coordinator)
                                                 AppSection.PlayAgain -> PlayAgainScreen(graph, coordinator)
                                                 AppSection.Downloads -> DownloadsScreen(graph, coordinator)
@@ -1423,29 +1383,6 @@ private fun AppRoot(
                                 // The content the floating bars blur. Only where the bars actually float over it: the
                                 // desktop layout stacks them below the content, so there they keep the flat glass.
                                 val barHaze = if (desktopLayoutHole) null else hazeState
-                                val musicBar: @Composable (Boolean) -> Unit = { visible ->
-                                    DisposableEffect(Unit) { onDispose { ytNavHeightPx = 0 } }
-                                    androidx.compose.animation.AnimatedVisibility(
-                                        visible = visible,
-                                        modifier = Modifier.onSizeChanged { ytNavHeightPx = it.height },
-                                        // Anchored to the bottom edge: the bar sits at the screen bottom, so folding toward
-                                        // the top (the default) slid the icons down while it shrank. Bottom-anchored, the
-                                        // icons stay put and only fade while the bar's top edge sweeps past them.
-                                        enter = androidx.compose.animation.fadeIn() +
-                                            androidx.compose.animation.expandVertically(expandFrom = Alignment.Bottom),
-                                        exit = androidx.compose.animation.fadeOut() +
-                                            androidx.compose.animation.shrinkVertically(shrinkTowards = Alignment.Bottom),
-                                    ) {
-                                        YtMusicBottomBar(
-                                            tab = ytMusicTab.value,
-                                            showLibrary = !graph.guest,
-                                            onHome = { ytMusicTab.value = YtMusicTab.Home },
-                                            onSearch = openMusicSearch,
-                                            onLibrary = { ytMusicTab.value = YtMusicTab.Library },
-                                            haze = barHaze,
-                                        )
-                                    }
-                                }
                                 val mini: @Composable (Modifier) -> Unit = { mod ->
                                     DisposableEffect(Unit) { onDispose { miniHeightPx = 0 } }
                                     MiniPlayer(
@@ -1464,13 +1401,10 @@ private fun AppRoot(
                                                 .background(DesignColors.Surface),
                                         ) { CompositionLocalProvider(LocalNestedBack provides nestedBack) { screens() } }
                                         if (!railWindow) mini(Modifier.fillMaxWidth())
-                                        if (section == AppSection.YtMusic) musicBar(layers.isEmpty())
                                     }
                                 } else {
                                     val miniVisible = !railWindow && coordinator.player.queue.collectAsStateWithLifecycle().value.currentItem != null
-                                    val showMusicNav = section == AppSection.YtMusic
-                                    val navInset = if (showMusicNav) with(LocalDensity.current) { ytNavHeightPx.toDp() } else 0.dp
-                                    val miniInset = (if (miniVisible) with(LocalDensity.current) { miniHeightPx.toDp() } else 0.dp) + navInset
+                                    val miniInset = if (miniVisible) with(LocalDensity.current) { miniHeightPx.toDp() } else 0.dp
                                     // A screen reader takes a row painted over by the bar as visible, focusing it without
                                     // scrolling and skipping its ⋮; with one on, the content ends above the bar instead.
                                     val contentEndsAboveMini = rememberTouchExplorationEnabled()
@@ -1495,10 +1429,9 @@ private fun AppRoot(
                                                 LocalNestedBack provides nestedBack,
                                             ) { screens() }
                                         }
-                                        if (!railWindow || showMusicNav) {
+                                        if (!railWindow) {
                                             Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding()) {
-                                                if (!railWindow) mini(Modifier.fillMaxWidth())
-                                                if (showMusicNav) musicBar(layers.isEmpty())
+                                                mini(Modifier.fillMaxWidth())
                                             }
                                         }
                                     }
@@ -1569,7 +1502,7 @@ private fun AppRoot(
             }
             // Last, so messages land over everything — the shell, Now Playing — whichever screen is up.
             Box(Modifier.fillMaxSize()) {
-                val snackbarLift = if (nowPlayingOpen) 0.dp else with(LocalDensity.current) { (miniHeightPx + ytNavHeightPx).toDp() }
+                val snackbarLift = if (nowPlayingOpen) 0.dp else with(LocalDensity.current) { miniHeightPx.toDp() }
                 SnackbarHost(
                     snackbarHostState,
                     Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = snackbarLift),

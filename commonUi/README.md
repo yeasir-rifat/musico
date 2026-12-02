@@ -4,13 +4,13 @@ Module detail for the one-line summary in the root [`AGENTS.md`](../AGENTS.md) �
 
 The shared Compose Multiplatform app UI (jvm + android; iOS later).
 
-- **Screens** — drawer navigation (Discover/YT Music/Library/Downloads/Settings); Discover feed tabs + search
+- **Screens** — drawer navigation (Discover/Library/Downloads/Settings); Discover feed tabs + search
   (live suggestions, paged results) over `:dynamic-engine`'s `yt` task methods; LibraryScreen over `:media-store`
   flows; the persistent mini-player + full Now Playing (transport, sleep timer, capability selectors, queue).
 
-- **Floating bars (glass)** — the mini player and YouTube Music's bottom bar are glass capsules (`liquidGlass` in `Glass.kt`: tint, sheen, specular, inner glow, rim). With a `HazeState` they also blur the content scrolling under them (Haze `hazeEffect`; `App.kt` marks the screens column with `hazeSource`); without one (the desktop layout stacks the bars below the content) they keep the flat translucent fill. Haze is pinned to 1.7.2 (`Versions.haze`): Haze 2.x needs Compose MP 1.12 + Kotlin 2.4.20+.
+- **Floating bars (glass)** — the mini player is a glass capsule (`liquidGlass` in `Glass.kt`: tint, sheen, specular, inner glow, rim). With a `HazeState` it also blurs the content scrolling under it (Haze `hazeEffect`; `App.kt` marks the screens column with `hazeSource`); without one (the desktop layout stacks the bar below the content) it keeps the flat translucent fill. Haze is pinned to 1.7.2 (`Versions.haze`): Haze 2.x needs Compose MP 1.12 + Kotlin 2.4.20+.
 - **Queue rows** — rows are keyed by song (`queueRowKeys`, `#n` on repeats) and glide with `glide()` when one is removed or reordered; the row being dragged takes `placement = false` because `ReorderDragState` positions it itself. A swiped-out row stays out until it leaves the list, and is put back only if it is still there after the removal.
-- **Section bar** — the top-level sections share one `SectionAppBar`: the menu button stays put while the brand (`BarBrand`: icon and name) and the trailing button (search, or YouTube Music's avatar) fade into the next section's with `paneSwap()`. YouTube Music keeps its own voice there (larger mark and name, avatar instead of search) and in its bottom bar (tab press sink, tick, and a pop on the selected glyph).
+- **Section bar** — the top-level sections share one `SectionAppBar`: the menu button stays put while the brand (`BarBrand`: icon and name) fades into the next section's with `paneSwap()`.
 - **Search motion** — a search page (online or Library) opens with `MusicoMotion.searchOpen()` and closes with `searchClose()`; `SearchInputBar`'s pill grows from the end edge each time it enters composition. Input mode swaps its empty / history / suggestions panes with `paneSwap()`; a leaving pane keeps the rows it last showed, and suggestion rows are keyed by slot so a new answer rewrites them in place.
 
 - **Settings** — `SettingsScreen` builds a list of `SettingsEntry` rows (page, card group, title, search keywords) and

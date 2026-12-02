@@ -1,7 +1,6 @@
 package io.github.yeasirrifat.musico.ui
 
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathBuilder
@@ -13,7 +12,7 @@ private val BrandWhite = Color.White
 
 /** Sections whose icon carries its own colors: it is drawn untinted (`Color.Unspecified`). */
 internal val AppSection.hasBrandIcon: Boolean
-    get() = this == AppSection.Discover || this == AppSection.YtMusic
+    get() = this == AppSection.Discover
 
 private fun PathBuilder.circle(cx: Float, cy: Float, r: Float) {
     moveTo(cx - r, cy)
@@ -50,27 +49,6 @@ internal val YoutubeBrandIcon: ImageVector = ImageVector.Builder(
         moveTo(9.6f, 15.6f)
         lineTo(15.8f, 12f)
         lineTo(9.6f, 8.4f)
-        close()
-    }
-}.build()
-
-/** The YouTube Music logo: red disc, white ring, white play triangle. */
-internal val YoutubeMusicBrandIcon: ImageVector = ImageVector.Builder(
-    name = "YouTubeMusic",
-    defaultWidth = 24.dp,
-    defaultHeight = 24.dp,
-    viewportWidth = 24f,
-    viewportHeight = 24f,
-).apply {
-    path(fill = SolidColor(BrandRed)) { circle(12f, 12f, 12f) }
-    path(fill = SolidColor(BrandWhite), pathFillType = PathFillType.EvenOdd) {
-        circle(12f, 12f, 7.1f)
-        circle(12f, 12f, 6.2f)
-    }
-    path(fill = SolidColor(BrandWhite)) {
-        moveTo(9.9f, 9.0f)
-        lineTo(15.3f, 12f)
-        lineTo(9.9f, 15.0f)
         close()
     }
 }.build()

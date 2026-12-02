@@ -5,7 +5,6 @@
 
     <!-- Drawer sections -->
     <string name="section_discover">YouTube</string>
-    <string name="section_yt_music">YouTube Music</string>
     <string name="section_library">My Music</string>
     <string name="section_play_again">Play again</string>
     <string name="section_downloads">Downloads</string>
@@ -85,17 +84,8 @@
     <string name="discover_no_recommendations">Play a few songs and your recommendations will show up here</string>
     <string name="discover_no_top_tracks">Play some videos and your most-listened tracks will show up here</string>
 
-    <!-- YT Music -->
-    <string name="ytmusic_bar_title">Music</string>
-    <string name="ytmusic_tab_home">Home</string>
-    <string name="ytmusic_tab_explore">Explore</string>
-    <string name="ytmusic_tab_new_releases">New releases</string>
-    <string name="ytmusic_tab_charts">Charts</string>
-    <string name="ytmusic_tab_library">Library</string>
+    <!-- Music search -->
     <string name="ytmusic_search_hint">Search songs, albums, artists</string>
-    <string name="ytmusic_home_empty">No music to show right now — pull to refresh</string>
-    <string name="ytmusic_explore_empty">Nothing to explore right now — pull to refresh</string>
-    <string name="ytmusic_library_empty">Your YouTube Music library is empty — save some playlists and albums</string>
 
     <!-- Trending Music chart sections (titles the engine synthesizes; keyed by header titleKey) -->
     <string name="chart_trending_music_videos">Trending Music Videos</string>

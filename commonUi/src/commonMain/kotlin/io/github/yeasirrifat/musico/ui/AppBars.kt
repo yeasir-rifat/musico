@@ -242,7 +242,7 @@ internal fun chromeTone(elevated: Boolean): Color {
     return animateColorAsState(target).value
 }
 
-/** The dynamic color the shell's chrome takes in sections that opt in (YouTube Music); null = the plain theme tone. */
+/** The dynamic color the shell's chrome takes in sections that opt in; null = the plain theme tone. */
 internal val LocalChromeAccent = compositionLocalOf<Color?> { null }
 
 /**
@@ -329,7 +329,7 @@ internal fun ElevatedBarColumn(
  * glides rather than snapping; [dragProgress] (−1..1 from the content swipe) leans it toward the
  * neighbour in the drag direction. The row scrolls when the tabs overflow. [label] renders one tab's
  * content (text or icon) given its active state; a null [selected] draws no underline. Sit it inside an [ElevatedBarColumn] + a
- * [HorizontalDivider] so it reads as one continuous surface with the app bar (see Library / YT Music).
+ * [HorizontalDivider] so it reads as one continuous surface with the app bar (see Library).
  */
 @Composable
 internal fun <T : Any> UnderlineTabRow(
@@ -470,7 +470,7 @@ internal fun DesignAppBar(
     onSearch: (() -> Unit)?,
     titleReserveWidthOf: List<String> = emptyList(),
     inlineContent: (@Composable () -> Unit)? = null,
-    /** A brand icon drawn untinted before the title (YouTube, YouTube Music). */
+    /** A brand icon drawn untinted before the title (YouTube). */
     titleIcon: ImageVector? = null,
 ) {
     AppBarRow {
@@ -496,31 +496,24 @@ internal fun DesignAppBar(
 }
 
 /** What a top-level section's bar calls itself: its brand icon (drawn untinted, null for none) and its name. */
-internal data class BarBrand(val icon: ImageVector?, val name: String, val music: Boolean = false)
+internal data class BarBrand(val icon: ImageVector?, val name: String)
 
 /**
  * The bar of the top-level sections. The menu button stays put; the brand (icon and name) and the trailing
- * button fade into the next section's, so changing section never blinks the whole bar. YouTube Music keeps its
- * own voice: a larger mark and name, and the account avatar ([profile]) where the others have search.
+ * fades into the next section's, so changing section never blinks the whole bar.
  */
 @Composable
 internal fun SectionAppBar(
     brand: BarBrand,
     onMenu: (() -> Unit)?,
     onSearch: (() -> Unit)?,
-    profile: @Composable () -> Unit,
     inlineContent: (@Composable () -> Unit)? = null,
 ) {
-    val menuTint by animateColorAsState(
-        if (brand.music) DesignColors.InkStrong else DesignColors.InkMuted,
-        MusicoMotion.move(MusicoMotion.Quick),
-        label = "barMenuTint",
-    )
     AppBarRow {
         if (onMenu != null) {
-            ActionIcon(Icons.Default.Menu, stringResource(Res.string.cd_menu), tint = menuTint, onClick = onMenu)
+            ActionIcon(Icons.Default.Menu, stringResource(Res.string.cd_menu), onClick = onMenu)
         } else {
-            Spacer(Modifier.width(if (brand.music) 4.dp else DesignSpacing.Space8))
+            Spacer(Modifier.width(DesignSpacing.Space8))
         }
         AnimatedContent(
             targetState = brand,
@@ -535,15 +528,11 @@ internal fun SectionAppBar(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (shown.icon != null) {
-                    Icon(shown.icon, null, Modifier.size(if (shown.music) 32.dp else 24.dp), tint = Color.Unspecified)
+                    Icon(shown.icon, null, Modifier.size(24.dp), tint = Color.Unspecified)
                 }
                 Text(
                     shown.name,
-                    style = if (shown.music) {
-                        TextStyle(fontSize = 24.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1).sp, color = DesignColors.InkStrong)
-                    } else {
-                        TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Bold, color = DesignColors.Ink)
-                    },
+                    style = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Bold, color = DesignColors.Ink),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.semantics { heading() },
@@ -555,14 +544,8 @@ internal fun SectionAppBar(
         } else {
             Box(Modifier.weight(1f))
         }
-        AnimatedContent(targetState = brand.music, transitionSpec = { MusicoMotion.paneSwap() }, label = "barTrailing") { music ->
-            Box(Modifier.then(if (music == brand.music) Modifier else Modifier.clearAndSetSemantics {})) {
-                if (music) {
-                    profile()
-                } else if (onSearch != null) {
-                    ActionIcon(Icons.Default.Search, stringResource(Res.string.cd_search), onClick = onSearch)
-                }
-            }
+        if (onSearch != null) {
+            ActionIcon(Icons.Default.Search, stringResource(Res.string.cd_search), onClick = onSearch)
         }
     }
 }
