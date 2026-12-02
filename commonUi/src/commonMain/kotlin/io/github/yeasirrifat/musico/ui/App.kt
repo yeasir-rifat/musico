@@ -89,7 +89,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
@@ -1043,8 +1042,6 @@ private fun AppRoot(
                             scope.launch { drawer.close() }
                         }
                     }
-                    // The content every glass surface blurs: the screens (hazeSource) under the app bar, the floating bars
-                    // and the navigation drawer. Created above the nav frame so the drawer, a sibling of the content, reads it too.
                     val hazeState = rememberHazeState()
                     val navFrame: @Composable (@Composable () -> Unit) -> Unit = if (railWindow) {
                         { shell ->
@@ -1414,7 +1411,7 @@ private fun AppRoot(
                                         val barInset = padding.calculateTopPadding()
                                         val layoutDir = LocalLayoutDirection.current
                                         Column(
-                                            Modifier.fillMaxSize().hazeSource(hazeState)
+                                            Modifier.fillMaxSize()
                                                 .padding(
                                                     start = padding.calculateStartPadding(layoutDir),
                                                     end = padding.calculateEndPadding(layoutDir),
