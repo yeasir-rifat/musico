@@ -271,6 +271,7 @@
 
     <!-- Now Playing -->
     <string name="audio_only">Audio</string>
+    <string name="video_mode">Video</string>
     <string name="video_quality_auto">Auto</string>
     <string name="captions_off">CC off</string>
     <string name="captions_auto_translate">Auto-translate</string>
@@ -353,6 +354,7 @@
 
     <!-- Accessibility labels (contentDescription only) -->
     <string name="cd_menu">Menu</string>
+    <string name="nav_home">Home</string>
     <string name="cd_search">Search</string>
     <string name="cd_back">Back</string>
     <string name="cd_clear">Clear</string>
@@ -463,6 +465,8 @@
     <string name="device_link_need_login_action">click here to sign in</string>
     <string name="device_link_empty_cookies">No YouTube cookies to send. Sign in on this phone, then try again.</string>
     <string name="account_sign_out">Sign out</string>
+    <string name="profile_login">Log in</string>
+    <string name="profile_history">History</string>
     <string name="account_switch">Switch account</string>
     <string name="switch_account_hint">Pick the account you want, then close this screen with the back arrow — the app refreshes under the new account.</string>
     <string name="account_my_channel">My channel</string>

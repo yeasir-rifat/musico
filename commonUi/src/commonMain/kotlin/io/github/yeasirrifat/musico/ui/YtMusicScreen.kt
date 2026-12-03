@@ -24,17 +24,17 @@ import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.LibraryMusic
 import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import io.github.yeasirrifat.musico.ui.resources.cd_search
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Shuffle
@@ -51,12 +51,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import dev.chrisbanes.haze.HazeState
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.yeasirrifat.musico.dynamicengine.yt.YtFeedItem
@@ -78,6 +76,10 @@ import io.github.yeasirrifat.musico.ui.resources.ytmusic_home_empty
 import io.github.yeasirrifat.musico.ui.resources.ytmusic_library_empty
 import io.github.yeasirrifat.musico.ui.resources.ytmusic_tab_charts
 import io.github.yeasirrifat.musico.ui.resources.ytmusic_tab_explore
+import io.github.yeasirrifat.musico.ui.resources.nav_home
+import io.github.yeasirrifat.musico.ui.resources.section_downloads
+import io.github.yeasirrifat.musico.ui.resources.section_library
+import io.github.yeasirrifat.musico.ui.resources.section_settings
 import io.github.yeasirrifat.musico.ui.resources.ytmusic_tab_home
 import io.github.yeasirrifat.musico.ui.resources.ytmusic_tab_library
 import io.github.yeasirrifat.musico.ui.resources.ytmusic_tab_new_releases
@@ -374,34 +376,32 @@ internal fun YtMusicProfileButton(
     }
 }
 
-/** YouTube Music's bottom bar: Home · Search · Library, icon over label; the current page is filled and bold. */
+/** The app's bottom bar: Home · Library · Downloads · Settings, icon over label, YouTube-style: full width, flat,
+ *  a hairline on top; the current section is filled and bold. */
 @Composable
-internal fun YtMusicBottomBar(
-    tab: YtMusicTab,
-    showLibrary: Boolean,
-    onHome: () -> Unit,
-    onSearch: () -> Unit,
-    onLibrary: () -> Unit,
+internal fun AppBottomBar(
+    section: AppSection,
+    onSelect: (AppSection) -> Unit,
     modifier: Modifier = Modifier,
-    /** The blur source behind the bar: given, the capsule really blurs the content scrolling under it. */
-    haze: HazeState? = null,
 ) {
-    // A floating capsule like the mini player above it: inset from the screen edges, with a soft shadow.
-    val capsule = RoundedCornerShape(percent = 50)
-    // DesignColors is a @Composable getter, so read it here and hand the draw-time lambda the plain Color.
-    val barTone = DesignColors.Surface
-    Row(
-        modifier
-            .fillMaxWidth()
-            .padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 8.dp)
-            .shadow(6.dp, capsule, clip = false)
-            .liquidGlass(capsule, { barTone }, opacity = 0.86f, haze = haze),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        BottomBarItem(Icons.Filled.Home, Icons.Outlined.Home, stringResource(Res.string.ytmusic_tab_home), tab == YtMusicTab.Home, onHome)
-        BottomBarItem(Icons.Outlined.Search, Icons.Outlined.Search, stringResource(Res.string.cd_search), false, onSearch)
-        if (showLibrary) {
-            BottomBarItem(Icons.Filled.Bookmark, Icons.Outlined.BookmarkBorder, stringResource(Res.string.ytmusic_tab_library), tab == YtMusicTab.Library, onLibrary)
+    Column(modifier.fillMaxWidth().background(DesignColors.Surface)) {
+        HorizontalDivider(color = DesignColors.Divider)
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BottomBarItem(Icons.Filled.Home, Icons.Outlined.Home, stringResource(Res.string.nav_home), section == AppSection.Discover) {
+                onSelect(AppSection.Discover)
+            }
+            BottomBarItem(Icons.Outlined.LibraryMusic, Icons.Outlined.LibraryMusic, stringResource(Res.string.section_library), section == AppSection.Library) {
+                onSelect(AppSection.Library)
+            }
+            BottomBarItem(Icons.Outlined.FileDownload, Icons.Outlined.FileDownload, stringResource(Res.string.section_downloads), section == AppSection.Downloads) {
+                onSelect(AppSection.Downloads)
+            }
+            BottomBarItem(Icons.Outlined.Settings, Icons.Outlined.Settings, stringResource(Res.string.section_settings), section == AppSection.Settings) {
+                onSelect(AppSection.Settings)
+            }
         }
     }
 }

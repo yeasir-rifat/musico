@@ -496,32 +496,21 @@ internal fun DesignAppBar(
 }
 
 /** What a top-level section's bar calls itself: its brand icon (drawn untinted, null for none) and its name. */
-internal data class BarBrand(val icon: ImageVector?, val name: String, val music: Boolean = false)
+internal data class BarBrand(val icon: ImageVector?, val name: String)
 
 /**
- * The bar of the top-level sections. The menu button stays put; the brand (icon and name) and the trailing
- * button fade into the next section's, so changing section never blinks the whole bar. YouTube Music keeps its
- * own voice: a larger mark and name, and the account avatar ([profile]) where the others have search.
+ * The bar of the top-level sections: the brand (icon and name) fades into the next section's, and the
+ * trailing search and [profile] buttons stay put, so changing section never blinks the whole bar.
  */
 @Composable
 internal fun SectionAppBar(
     brand: BarBrand,
-    onMenu: (() -> Unit)?,
     onSearch: (() -> Unit)?,
     profile: @Composable () -> Unit,
     inlineContent: (@Composable () -> Unit)? = null,
 ) {
-    val menuTint by animateColorAsState(
-        if (brand.music) DesignColors.InkStrong else DesignColors.InkMuted,
-        MusicoMotion.move(MusicoMotion.Quick),
-        label = "barMenuTint",
-    )
     AppBarRow {
-        if (onMenu != null) {
-            ActionIcon(Icons.Default.Menu, stringResource(Res.string.cd_menu), tint = menuTint, onClick = onMenu)
-        } else {
-            Spacer(Modifier.width(if (brand.music) 4.dp else DesignSpacing.Space8))
-        }
+        Spacer(Modifier.width(DesignSpacing.Space8))
         AnimatedContent(
             targetState = brand,
             transitionSpec = { MusicoMotion.paneSwap() },
@@ -535,15 +524,11 @@ internal fun SectionAppBar(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (shown.icon != null) {
-                    Icon(shown.icon, null, Modifier.size(if (shown.music) 32.dp else 24.dp), tint = Color.Unspecified)
+                    Icon(shown.icon, null, Modifier.size(24.dp), tint = Color.Unspecified)
                 }
                 Text(
                     shown.name,
-                    style = if (shown.music) {
-                        TextStyle(fontSize = 24.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1).sp, color = DesignColors.InkStrong)
-                    } else {
-                        TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Bold, color = DesignColors.Ink)
-                    },
+                    style = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Bold, color = DesignColors.Ink),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.semantics { heading() },
@@ -555,15 +540,8 @@ internal fun SectionAppBar(
         } else {
             Box(Modifier.weight(1f))
         }
-        AnimatedContent(targetState = brand.music, transitionSpec = { MusicoMotion.paneSwap() }, label = "barTrailing") { music ->
-            Box(Modifier.then(if (music == brand.music) Modifier else Modifier.clearAndSetSemantics {})) {
-                if (music) {
-                    profile()
-                } else if (onSearch != null) {
-                    ActionIcon(Icons.Default.Search, stringResource(Res.string.cd_search), onClick = onSearch)
-                }
-            }
-        }
+        if (onSearch != null) ActionIcon(Icons.Default.Search, stringResource(Res.string.cd_search), onClick = onSearch)
+        profile()
     }
 }
 
@@ -837,6 +815,8 @@ internal fun <T> SwipeTabSwitcher(
     onLeadingEdgeSwipe: (() -> Unit)? = null,
     // False holds the current entry: a drag switches nothing (the leading edge still opens the drawer).
     swipeEnabled: Boolean = true,
+    // False renders [selected] directly, with no slide of its own, for a caller that animates the change itself.
+    animate: Boolean = true,
     content: @Composable (T) -> Unit,
 ) {
     val layoutDirection = LocalLayoutDirection.current
@@ -928,6 +908,10 @@ internal fun <T> SwipeTabSwitcher(
                 }
             },
     ) {
+        if (!animate) {
+            Box(Modifier.graphicsLayer { translationX = peek.value }) { content(selected) }
+            return@Box
+        }
         AnimatedContent(
             targetState = selected,
             transitionSpec = {

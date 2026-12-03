@@ -426,14 +426,11 @@ fun LibraryScreen(graph: AppGraph, coordinator: PlaybackCoordinator) {
             }
             val tabsBody: @Composable BoxScope.() -> Unit = {
                     CompositionLocalProvider(LocalLibraryReveal provides reveal) {
-                        val openDrawer = LocalOpenNavDrawer.current
                         SwipeTabSwitcher(
                             tab,
                             LibraryTab.entries,
                             onSelect = selectTab,
                             onDragProgress = { tabDrag = it },
-                            leadingEdgeReserve = NavDrawerEdgeReserve,
-                            onLeadingEdgeSwipe = openDrawer,
                             swipeEnabled = !holdingTab,
                         ) { current ->
                             tabStateHolder.SaveableStateProvider(current.name) {

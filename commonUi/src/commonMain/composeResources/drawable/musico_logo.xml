@@ -1,25 +1,16 @@
-<!-- Remixia logo on a white disc. -->
+<!-- Remixia logo: red rounded square with a white outlined play triangle. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="192dp"
     android:height="192dp"
-    android:viewportWidth="1024"
-    android:viewportHeight="1024">
+    android:viewportWidth="24"
+    android:viewportHeight="24">
     <path
-        android:pathData="M512,0 A512,512 0 1,1 512,1024 A512,512 0 1,1 512,0 Z"
-        android:fillColor="#FFFFFF" />
-    <group
-        android:translateX="192"
-        android:translateY="192"
-        android:scaleX="3.809524"
-        android:scaleY="3.809524">
-        <path
-            android:pathData="M84,0 A84,84 0 1,0 167.785,90 L155.75,90 A72,72 0 1,1 84,12 Z"
-            android:fillColor="#FDD5DD" />
-        <path
-            android:pathData="M84,24 A60,60 0 1,0 120,36 L120,52.25 A48,48 0 1,1 84,36 Z"
-            android:fillColor="#FA8499" />
-        <path
-            android:pathData="M96,0.862 A84,84 0 0,1 167.785,78 L155.75,78 A72,72 0 0,0 108,16.118 L108,84 A24,24 0 1,1 96,63.215 Z"
-            android:fillColor="#FF2D55" />
-    </group>
+        android:pathData="M6,0 H18 A6,6 0 0 1 24,6 V18 A6,6 0 0 1 18,24 H6 A6,6 0 0 1 0,18 V6 A6,6 0 0 1 6,0 Z"
+        android:fillColor="#E24B4A" />
+    <path
+        android:pathData="M9.0833,7.3333 L9.0833,16.6667 L16.6667,12 Z"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.1667"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
 </vector>

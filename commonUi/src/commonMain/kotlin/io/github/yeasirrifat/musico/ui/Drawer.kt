@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
@@ -58,13 +57,13 @@ private val BrandGreenInk: Color @Composable get() = if (DesignColors.isDark) Co
 private val BrandGreenBg: Color @Composable get() = if (DesignColors.isDark) Color(0xFF3A1414) else Color(0xFFFDECEC)
 private val BrandGreenBorder: Color @Composable get() = if (DesignColors.isDark) Color(0xFF5A1F1F) else Color(0xFFF5C6C6)
 
-/** The logo, clipped to its disc here: clipped layer by layer, the rim's antialiasing compounds into a hard step. */
+/** The logo, clipped to its rounded square here, once, so the edge's antialiasing doesn't compound. */
 @Composable
 internal fun AppLogo(size: Dp, modifier: Modifier = Modifier) {
     Image(
         painterResource(Res.drawable.musico_logo_square),
         contentDescription = null,
-        modifier = modifier.size(size).clip(CircleShape),
+        modifier = modifier.size(size).clip(RoundedCornerShape(percent = 25)),
     )
 }
 
@@ -254,7 +253,7 @@ private fun DrawerRow(
                     style = TextStyle(
                         fontSize = 15.sp,
                         fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                        color = if (active) (if (brandIcon) BrandRed else DrawerActiveText) else DrawerText,
+                        color = if (active) (if (brandIcon) RemixiaRed else DrawerActiveText) else DrawerText,
                     ),
                     maxLines = 1,
                     modifier = Modifier.weight(1f),

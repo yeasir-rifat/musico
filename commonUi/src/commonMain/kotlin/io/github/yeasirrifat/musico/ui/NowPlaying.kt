@@ -198,6 +198,10 @@ import io.github.yeasirrifat.musico.ui.resources.a11y_now_playing
 import io.github.yeasirrifat.musico.ui.resources.a11y_playback_position
 import io.github.yeasirrifat.musico.ui.resources.a11y_x_of_y
 import io.github.yeasirrifat.musico.ui.resources.audio_only
+import io.github.yeasirrifat.musico.ui.resources.ic_sleep_timer
+import io.github.yeasirrifat.musico.ui.resources.sleep_end_of_track
+import io.github.yeasirrifat.musico.ui.resources.cd_sleep_timer
+import io.github.yeasirrifat.musico.ui.resources.video_mode
 import io.github.yeasirrifat.musico.ui.resources.badge_live
 import io.github.yeasirrifat.musico.ui.resources.captions_auto_translate
 import io.github.yeasirrifat.musico.ui.resources.captions_off
@@ -328,9 +332,8 @@ fun MiniPlayer(
     val queue by coordinator.player.queue.collectAsStateWithLifecycle()
     val item = queue.currentItem ?: return
     // Same color as the full player's top, so the mini bar and the sheet that rises from it match.
-    val miniDim = DesignColors.SurfaceDim
-    val miniTint = rememberArtTint(item.displayThumbnailUrl)
-    val miniTone: () -> Color = { lerp(miniDim, miniTint.value, 0.45f) }
+    val miniSurface = DesignColors.SurfaceElevated
+    val miniTone: () -> Color = { miniSurface }
 
     SwipeDownDismissBox(
         onDismiss = {
@@ -874,7 +877,6 @@ private fun PortraitNowPlaying(
     val status by player.status.collectAsStateWithLifecycle()
     val progress by player.progress.collectAsStateWithLifecycle()
     val queue by player.queue.collectAsStateWithLifecycle()
-    val sleepMs by player.sleepTimerMs.collectAsStateWithLifecycle()
     val current = queue.currentItem
     // Audio-only on a phone-shaped window: a big square cover replaces the 16:9 video area.
     val audioOnly = showsAudioOnly(player) && videoHeight == null
@@ -947,7 +949,7 @@ private fun PortraitNowPlaying(
             if (mini) {
                 QueueMiniHeader(coordinator, status, current) { scope.launch { listState.animateScrollToItem(0) } }
             } else {
-                PlayerTopBar(coordinator, sleepMs, onClose)
+                PlayerTopBar(coordinator, onClose)
             }
         }
 
@@ -1114,13 +1116,6 @@ private fun Modifier.queueSheet(tone: () -> Color, rim: Color, sheen: Color, pro
         val p = progress()
         if (p > 0f) {
             drawRect(tone(), alpha = p)
-            // Glass: a soft sheen falling from the sheet's top edge.
-            val sheenH = 140.dp.toPx().coerceAtMost(size.height)
-            drawRect(
-                brush = Brush.verticalGradient(listOf(sheen, Color.Transparent), startY = 0f, endY = sheenH),
-                size = Size(size.width, sheenH),
-                alpha = p,
-            )
         }
         drawContent()
         if (p > 0f) {
@@ -1305,7 +1300,6 @@ private fun LandscapeNowPlaying(
     val status by player.status.collectAsStateWithLifecycle()
     val progress by player.progress.collectAsStateWithLifecycle()
     val queue by player.queue.collectAsStateWithLifecycle()
-    val sleepMs by player.sleepTimerMs.collectAsStateWithLifecycle()
     val current = queue.currentItem
     SideEffect { VideoOverlayNative.armed = true }
     LaunchedEffect(Unit) { VideoOverlayNative.show() }
@@ -1348,7 +1342,7 @@ private fun LandscapeNowPlaying(
                     .windowInsetsPadding(WindowInsets.navigationBars)
                     .background(DesignColors.Surface),
             ) {
-                PlayerTopBar(coordinator, sleepMs, onClose)
+                PlayerTopBar(coordinator, onClose)
                 val queueListState = rememberLazyListState()
                 val locateCurrent = rememberLocateCurrent(queueListState, queue.currentIndex, indexOffset = 0)
                 QueueHeader(coordinator, queue.currentIndex, queue.displayTotal, queue.shuffle, queue.loopMode, locateCurrent)
@@ -1619,7 +1613,6 @@ private fun BoxScope.FullscreenVideoControls(
     val iconSize = 24.dp * scale
     val hitSize = 40.dp * scale
     val density = LocalDensity.current
-    val sleepMs by player.sleepTimerMs.collectAsStateWithLifecycle()
     VideoOverlayChrome(coordinator, status, current, isFullscreen = true)
 
     var scrubMs by remember { mutableStateOf<Long?>(null) }
@@ -1632,17 +1625,8 @@ private fun BoxScope.FullscreenVideoControls(
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             OverlayTimeLabel(player, progress, scrubMs, Modifier.weight(1f).padding(start = DesignSpacing.Space8 * scale))
-            qualityChoices(player)?.let { choices ->
-                QualityChip(
-                    choices.label,
-                    choices.options,
-                    choices.selectedId,
-                    ink = OverlayInk,
-                    outline = OverlayInk.copy(alpha = 0.6f),
-                    scale = scale,
-                ) { player.selectVideoQuality(it) }
-                Spacer(Modifier.width(DesignSpacing.Space4 * scale))
-            }
+            PlaybackModeChips(player, ink = OverlayInk, outline = OverlayInk.copy(alpha = 0.6f), scale = scale, showActual = true)
+            Spacer(Modifier.width(DesignSpacing.Space4 * scale))
             CaptionToggle(player, coordinator.graph.settings, offTint = OverlayInk, iconSize = iconSize, hitSize = hitSize)
             if (onSelectRotation != null) RotationMenuButton(rotation, onSelectRotation, iconSize, hitSize)
             ActionIcon(
@@ -1669,8 +1653,8 @@ private fun BoxScope.FullscreenVideoControls(
             EqualizerAction(coordinator, OverlayInk, iconSize, hitSize)
             SponsorBlockToggle(coordinator, sponsorBlock, offTint = OverlayInk, iconSize = iconSize, hitSize = hitSize)
             DownloadAction(coordinator, tint = OverlayInk, iconSize = iconSize, hitSize = hitSize)
-            PlayerSleepTimerButton(coordinator, sleepMs, offTint = OverlayInk, iconSize = iconSize, hitSize = hitSize)
             ShareAction(current, OverlayInk, iconSize, hitSize)
+            PlayerMoreMenu(coordinator, tint = OverlayInk, iconSize = iconSize, hitSize = hitSize)
         }
     }
 }
@@ -2097,7 +2081,7 @@ private fun BoxScope.PlaybackErrorText(
 
 /** chevron-down · [right:] download · sponsorblock · sleep timer · quality chip · ⋮ (reload + tracks). */
 @Composable
-private fun PlayerTopBar(coordinator: PlaybackCoordinator, sleepMs: Long?, onClose: () -> Unit) {
+private fun PlayerTopBar(coordinator: PlaybackCoordinator, onClose: () -> Unit) {
     val player = coordinator.player
     Row(
         // Paddings/gaps shave the ActionIcon hit-inset (8dp) so the glyphs keep the bar's metrics.
@@ -2110,10 +2094,7 @@ private fun PlayerTopBar(coordinator: PlaybackCoordinator, sleepMs: Long?, onClo
         Box(Modifier.weight(1f))
         DownloadAction(coordinator)
         SponsorBlockToggle(coordinator, rememberSponsorBlockState(coordinator))
-        PlayerSleepTimerButton(coordinator, sleepMs)
-        qualityChoices(player)?.let { choices ->
-            QualityChip(choices.label, choices.options, choices.selectedId, outline = Color.White) { player.selectVideoQuality(it) }
-        }
+        PlaybackModeChips(player, outline = Color.White)
         PlayerMoreMenu(coordinator)
     }
 }
@@ -2190,37 +2171,32 @@ private fun SponsorBlockToggle(
     )
 }
 
-/** [SleepTimerButton] driving the player, remembering the last minutes chosen. */
+/** The sleep timer dialog driving the player, remembering the last minutes chosen; shown while [onDismiss] has not fired. */
 @Composable
-internal fun PlayerSleepTimerButton(
-    coordinator: PlaybackCoordinator,
-    sleepMs: Long?,
-    offTint: Color = DesignColors.InkMuted,
-    iconSize: Dp = 24.dp,
-    hitSize: Dp = 40.dp,
-) {
+private fun PlayerSleepTimerDialog(coordinator: PlaybackCoordinator, onDismiss: () -> Unit) {
     val player = coordinator.player
     val scope = rememberCoroutineScope()
+    val sleepMs by player.sleepTimerMs.collectAsStateWithLifecycle()
     val sleepAfterCurrent by player.sleepAfterCurrent.collectAsStateWithLifecycle()
     val settings = coordinator.graph.settings
     val lastSleepMinutes by remember(settings) { settings.flow(AppSettings.sleepTimerMinutes) }.collectAsStateWithLifecycle()
-    SleepTimerButton(
+    SleepTimerDialog(
         sleepMs = sleepMs,
         afterCurrent = sleepAfterCurrent,
         lastMinutes = lastSleepMinutes,
-        offTint = offTint,
-        iconSize = iconSize,
-        hitSize = hitSize,
-    ) { choice ->
-        when (choice) {
-            is SleepChoice.Timer -> {
-                player.setSleepTimer(choice.minutes * 60_000L)
-                scope.launch { settings.put(AppSettings.sleepTimerMinutes, choice.minutes) }
+        onDismiss = onDismiss,
+        onChoose = { choice ->
+            onDismiss()
+            when (choice) {
+                is SleepChoice.Timer -> {
+                    player.setSleepTimer(choice.minutes * 60_000L)
+                    scope.launch { settings.put(AppSettings.sleepTimerMinutes, choice.minutes) }
+                }
+                SleepChoice.EndOfTrack -> player.setSleepAfterCurrent(true)
+                SleepChoice.Off -> player.setSleepTimer(null)
             }
-            SleepChoice.EndOfTrack -> player.setSleepAfterCurrent(true)
-            SleepChoice.Off -> player.setSleepTimer(null)
-        }
-    }
+        },
+    )
 }
 
 @Composable
@@ -2248,7 +2224,100 @@ internal fun QualityChip(
                 .clearAndSetSemantics { role = Role.DropdownList }
                 .padding(horizontal = 8.dp, vertical = 2.dp),
         )
-        QualityMenu(open, options, selectedId, onSelect = { onSelect(it); open = false }, onDismiss = { open = false })
+        QualityMenu(open, options, selectedId, onSelect = { onSelect(it); if (it != VideoModeId) open = false }, onDismiss = { open = false })
+    }
+}
+
+/**
+ * The two playback-mode chips: an Audio switch (audio-only on or off) and, beside it, the video quality chip.
+ * The quality chip reads Auto by default; its menu lists Auto first, then every resolution the video offers.
+ * Auto lets the engine move to a higher or lower resolution as the network allows, and a pick pins that
+ * resolution. Picking a resolution while audio-only is on switches the video back on.
+ */
+@Composable
+internal fun PlaybackModeChips(
+    player: io.github.yeasirrifat.musico.player.Player,
+    ink: Color = DesignColors.InkMuted,
+    outline: Color = DesignColors.OutlineSoft,
+    scale: Float = 1f,
+    /** Adds the resolution Auto is currently playing ("Auto · 720p"); off in the crowded top bar. */
+    showActual: Boolean = false,
+) {
+    val quality by player.videoQuality.collectAsStateWithLifecycle()
+    val config by player.config.collectAsStateWithLifecycle()
+    val audioLabel = stringResource(Res.string.audio_only)
+    val autoLabel = stringResource(Res.string.video_quality_auto)
+    val qualityDescription = stringResource(Res.string.download_quality)
+    val hasAudio = quality.options.any { it.quality == VideoQualityState.AUDIO_ONLY }
+    val videoOptions = quality.options.filter { it.quality != VideoQualityState.AUDIO_ONLY && it.quality != VideoQualityState.AUTO }
+    if (!hasAudio && videoOptions.isEmpty() && quality.options.none { it.quality == VideoQualityState.AUTO }) return
+
+    val audioOnly = config.audioOnly || quality.actualQuality == VideoQualityState.AUDIO_ONLY
+    val menuOptions = listOf(VideoQualityState.AUTO to autoLabel) + videoOptions.map { it.quality to it.label }
+    fun labelOf(id: String): String =
+        if (id == VideoQualityState.AUTO) autoLabel else menuOptions.firstOrNull { it.first == id }?.second ?: id
+    val preferred = config.preferVideoQuality.first
+    val actual = quality.actualQuality
+    val videoLabel = if (preferred == VideoQualityState.AUTO) {
+        if (showActual && !audioOnly && actual != VideoQualityState.AUTO && actual != VideoQualityState.AUDIO_ONLY) "$autoLabel · ${labelOf(actual)}" else autoLabel
+    } else {
+        labelOf(preferred)
+    }
+    val shape = RoundedCornerShape(8.dp)
+    val accent = DesignColors.Accent
+    var open by remember { mutableStateOf(false) }
+    HoldVideoOverlay(open)
+
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp * scale), verticalAlignment = Alignment.CenterVertically) {
+        if (hasAudio) {
+            Text(
+                audioLabel,
+                style = TextStyle(fontSize = 11.sp * scale, fontWeight = FontWeight.Bold, color = if (audioOnly) accent else ink),
+                modifier = Modifier
+                    .clip(shape)
+                    .border(1.dp, if (audioOnly) accent else outline, shape)
+                    .clickable(role = Role.Switch) { player.setAudioOnly(!audioOnly) }
+                    .semantics { selected = audioOnly }
+                    .padding(horizontal = 8.dp, vertical = 2.dp),
+            )
+        }
+        Box {
+            Text(
+                videoLabel,
+                style = TextStyle(
+                    fontSize = 11.sp * scale,
+                    fontWeight = FontWeight.Bold,
+                    color = if (audioOnly) ink.copy(alpha = 0.6f) else ink,
+                ),
+                modifier = Modifier
+                    .clip(shape)
+                    .border(1.dp, if (audioOnly) outline.copy(alpha = outline.alpha * 0.6f) else outline, shape)
+                    .clickable { open = true }
+                    .a11yActionLabel("$qualityDescription, $videoLabel")
+                    .clearAndSetSemantics { role = Role.DropdownList }
+                    .padding(horizontal = 8.dp, vertical = 2.dp),
+            )
+            AppDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                menuOptions.forEach { (id, text) ->
+                    val selected = !audioOnly && id == preferred
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                text,
+                                color = if (selected) DesignColors.Accent else DesignColors.Ink,
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                            )
+                        },
+                        trailingIcon = selectedCheck(selected),
+                        onClick = {
+                            player.selectVideoQuality(id)
+                            open = false
+                        },
+                        modifier = Modifier.menuChoice(selected),
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -2275,6 +2344,13 @@ private fun qualityChoices(player: io.github.yeasirrifat.musico.player.Player): 
     return QualityChoices(label, quality.options.map { it.quality to qualityLabel(it) }, quality.preferredQuality)
 }
 
+private const val VideoModeId = "video"
+
+private fun io.github.yeasirrifat.musico.player.Player.selectPlaybackMode(id: String) {
+    if (id == VideoModeId) setAudioOnly(false) else selectVideoQuality(id)
+}
+
+/** Audio | Video switch; Video lists its pixel heights (Auto first) below. */
 @Composable
 private fun QualityMenu(
     expanded: Boolean,
@@ -2283,22 +2359,56 @@ private fun QualityMenu(
     onSelect: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val hasModes = options.any { it.first == VideoQualityState.AUDIO_ONLY }
+    val audioSelected = hasModes && selectedId == VideoQualityState.AUDIO_ONLY
     AppDropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
-        options.forEach { (id, text) ->
-            val selected = id == selectedId
-            DropdownMenuItem(
-                text = {
-                    Text(
-                        text,
-                        color = if (selected) DesignColors.Accent else DesignColors.Ink,
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                    )
-                },
-                trailingIcon = selectedCheck(selected),
-                onClick = { onSelect(id) },
-                modifier = Modifier.menuChoice(selected),
-            )
+        if (hasModes) {
+            Row(
+                Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                ModeSegment(stringResource(Res.string.audio_only), audioSelected) { onSelect(VideoQualityState.AUDIO_ONLY) }
+                ModeSegment(stringResource(Res.string.video_mode), !audioSelected) { onSelect(VideoModeId) }
+            }
         }
+        if (!audioSelected) {
+            options.filter { it.first != VideoQualityState.AUDIO_ONLY }.forEach { (id, text) ->
+                val selected = id == selectedId
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            text,
+                            color = if (selected) DesignColors.Accent else DesignColors.Ink,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                        )
+                    },
+                    trailingIcon = selectedCheck(selected),
+                    onClick = { onSelect(id) },
+                    modifier = Modifier.menuChoice(selected),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ModeSegment(text: String, selected: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(10.dp)
+    Box(
+        Modifier.width(96.dp)
+            .clip(shape)
+            .background(if (selected) DesignColors.Accent.copy(alpha = 0.14f) else Color.Transparent)
+            .border(1.dp, if (selected) DesignColors.Accent else DesignColors.OutlineSoft, shape)
+            .clickable(onClick = onClick)
+            .menuChoice(selected)
+            .padding(vertical = 8.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text,
+            color = if (selected) DesignColors.Accent else DesignColors.Ink,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+        )
     }
 }
 
@@ -2410,11 +2520,44 @@ private fun MoreMenuItem(
     submenu: Boolean = false,
     divider: Boolean = true,
     onClick: () -> Unit,
+) = MoreMenuItemRow(
+    leading = { Icon(icon, contentDescription = null, Modifier.size(20.dp), tint = DesignColors.InkMuted) },
+    text = text,
+    value = value,
+    submenu = submenu,
+    divider = divider,
+    onClick = onClick,
+)
+
+@Composable
+private fun MoreMenuItem(
+    icon: androidx.compose.ui.graphics.painter.Painter,
+    text: String,
+    value: String? = null,
+    divider: Boolean = true,
+    onClick: () -> Unit,
+) = MoreMenuItemRow(
+    leading = { Icon(icon, contentDescription = null, Modifier.size(20.dp), tint = DesignColors.InkMuted) },
+    text = text,
+    value = value,
+    submenu = false,
+    divider = divider,
+    onClick = onClick,
+)
+
+@Composable
+private fun MoreMenuItemRow(
+    leading: @Composable () -> Unit,
+    text: String,
+    value: String?,
+    submenu: Boolean,
+    divider: Boolean,
+    onClick: () -> Unit,
 ) {
     DropdownMenuItem(
         modifier = Modifier.menuHairline(divider),
         text = { Text(text, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-        leadingIcon = { Icon(icon, contentDescription = null, Modifier.size(20.dp), tint = DesignColors.InkMuted) },
+        leadingIcon = leading,
         trailingIcon = if (value == null && !submenu) {
             null
         } else {
@@ -2452,13 +2595,21 @@ private fun MoreMenuDivider() {
 /** The ⋮ menu, grouped: this video + queue · sound · player. Captions live on the video CC control;
  *  audio-only is a quality-chip option, not a toggle here. */
 @Composable
-private fun PlayerMoreMenu(coordinator: PlaybackCoordinator) {
+private fun PlayerMoreMenu(
+    coordinator: PlaybackCoordinator,
+    tint: Color = DesignColors.InkMuted,
+    iconSize: Dp = 24.dp,
+    hitSize: Dp = 40.dp,
+) {
     val player = coordinator.player
     val audioTracks by player.audioTracks.collectAsStateWithLifecycle()
     var open by remember { mutableStateOf(false) }
     var playbackOpen by remember { mutableStateOf(false) }
     var eqOpen by remember { mutableStateOf(false) }
     var detailsOpen by remember { mutableStateOf(false) }
+    var sleepOpen by remember { mutableStateOf(false) }
+    val sleepMs by player.sleepTimerMs.collectAsStateWithLifecycle()
+    val sleepAfterCurrent by player.sleepAfterCurrent.collectAsStateWithLifecycle()
     val current = player.queue.collectAsStateWithLifecycle().value.currentItem
     val video = current as? PlayableItem.YtMedia
     val shareVideoId = current?.videoId
@@ -2470,10 +2621,17 @@ private fun PlayerMoreMenu(coordinator: PlaybackCoordinator) {
     val scope = rememberCoroutineScope()
     var tracksOpen by remember { mutableStateOf(false) }
     val config by player.config.collectAsStateWithLifecycle()
-    HoldVideoOverlay(open || tracksOpen || playbackOpen || eqOpen || detailsOpen)
+    HoldVideoOverlay(open || tracksOpen || playbackOpen || eqOpen || detailsOpen || sleepOpen)
 
     Box {
-        ActionIcon(Icons.Default.MoreVert, stringResource(Res.string.cd_more), onClick = { open = true })
+        ActionIcon(
+            Icons.Default.MoreVert,
+            stringResource(Res.string.cd_more),
+            iconSize = iconSize,
+            hitSize = hitSize,
+            tint = tint,
+            onClick = { open = true },
+        )
         AppDropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.width(MoreMenuWidth)) {
             if (video != null) {
                 MoreMenuItem(Icons.Outlined.Info, stringResource(Res.string.menu_details_comments)) {
@@ -2525,6 +2683,14 @@ private fun PlayerMoreMenu(coordinator: PlaybackCoordinator) {
                 eqOpen = true
                 open = false
             }
+            MoreMenuItem(
+                painterResource(Res.drawable.ic_sleep_timer),
+                stringResource(Res.string.cd_sleep_timer),
+                value = sleepMs?.let { formatMillis(it) } ?: if (sleepAfterCurrent) stringResource(Res.string.sleep_end_of_track) else null,
+            ) {
+                sleepOpen = true
+                open = false
+            }
             if (audioTracks.tracks.size > 1) {
                 MoreMenuItem(
                     Icons.Outlined.GraphicEq,
@@ -2567,6 +2733,9 @@ private fun PlayerMoreMenu(coordinator: PlaybackCoordinator) {
     }
     if (eqOpen) {
         EqualizerFxSheet(coordinator.graph, onDismiss = { eqOpen = false })
+    }
+    if (sleepOpen) {
+        PlayerSleepTimerDialog(coordinator, onDismiss = { sleepOpen = false })
     }
 }
 
@@ -2846,6 +3015,8 @@ private fun QueueMoreRow(player: Player, more: QueueMore, count: Int, focus: Loa
         when {
             more.loading -> LoadingMoreIndicator(focus, label = stringResource(Res.string.queue_loading_more)) {
                 Row(
+                    // Padding inside the indicator's focus ring, so the ring clears the spinner and the text.
+                    modifier = Modifier.padding(horizontal = DesignSpacing.Space16, vertical = DesignSpacing.Space8),
                     horizontalArrangement = Arrangement.spacedBy(DesignSpacing.Space8),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -3042,6 +3213,7 @@ private fun QueueRowContent(
 ) {
     val sub = listOfNotNull(item.displaySubtitle, item.displayDuration).joinToString(" • ")
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val currentIndex by rememberUpdatedState(index)
     val highlight by animateColorAsState(
         if (current) {
             // On a tinted player the playing row is a soft lift of the ink; on a plain one, the accent wash.
@@ -3127,11 +3299,13 @@ private fun QueueRowContent(
             Modifier
                 .align(Alignment.CenterVertically)
                 .size(40.dp)
-                .pointerInput(dragState, index) {
+                // Not keyed on the index: each swap moves this row to a new index mid-drag, and a changed key
+                // would restart the gesture and leave the drag stuck.
+                .pointerInput(dragState) {
                     detectDragGestures(
                         onDragStart = {
                             haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-                            dragState.start(index)
+                            dragState.start(currentIndex)
                         },
                         onDragEnd = dragState::end,
                         onDragCancel = dragState::end,

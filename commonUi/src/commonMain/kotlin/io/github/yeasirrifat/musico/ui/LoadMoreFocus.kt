@@ -150,12 +150,20 @@ internal class LoadMoreFocus {
  *  attaches a frame or more after the composition that added it. [now]: already attached, and asked
  *  at once (Now Playing's focus catcher takes focus left unclaimed for a frame). */
 private suspend fun FocusRequester.requestWhenAttached(now: Boolean = false): Boolean {
-    if (now && requestFocus()) return true
+    if (now && tryRequestFocus()) return true
     repeat(ATTACH_FRAMES) {
         withFrameNanos {}
-        if (requestFocus()) return true
+        if (tryRequestFocus()) return true
     }
     return false
+}
+
+/** A requester with no node attached yet (its lazy item is not laid out) throws; here that is just "not yet",
+ *  so the caller retries next frame. Deliberate: moving focus is best effort and must never end the app. */
+private fun FocusRequester.tryRequestFocus(): Boolean = try {
+    requestFocus()
+} catch (_: IllegalStateException) {
+    false
 }
 
 private const val ATTACH_FRAMES = 4
