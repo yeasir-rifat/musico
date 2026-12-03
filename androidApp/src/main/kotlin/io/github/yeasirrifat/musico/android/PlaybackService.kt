@@ -94,7 +94,7 @@ import androidx.media3.session.R as Media3R
  * A browse tap arrives as the controller's setMediaItems: [LibraryCallback.onAddMediaItems]
  * re-resolves the bare mediaIds through the tree, and [applyBrowseItems] turns them into facade
  * queues with the phone app's own semantics — a YouTube video plays with watch-next autoplay
- * ([io.github.yeasirrifat.musico.ui.PlaybackCoordinator.playWithUpNext]), a local song queues its whole containing list at its
+ * ([io.github.yeasirrifat.musico.ui.PlaybackCoordinator.playNow]), a local song queues its whole containing list at its
  * position ([io.github.yeasirrifat.musico.ui.PlaybackCoordinator.playLocal]).
  */
 class PlaybackService : MediaLibraryService() {
@@ -321,7 +321,7 @@ class PlaybackService : MediaLibraryService() {
             // A voice request: no id, the words in requestMetadata (see onAddMediaItems).
             id.isEmpty() -> playFromVoice(chosen.requestMetadata.searchQuery, chosen.requestMetadata.extras)
             id.startsWith(MediaBrowseTree.YT_SONG_PREFIX) ->
-                coordinator.playWithUpNext(browsedVideo(tree, id.removePrefix(MediaBrowseTree.YT_SONG_PREFIX), chosen))
+                coordinator.playNow(browsedVideo(tree, id.removePrefix(MediaBrowseTree.YT_SONG_PREFIX), chosen))
             id.startsWith(MediaBrowseTree.YT_LIST_SONG_PREFIX) -> {
                 val (videoId, listUrl) = tree.parseYtListSongId(id) ?: return
                 serviceScope.launch {
@@ -334,7 +334,7 @@ class PlaybackService : MediaLibraryService() {
                         null
                     }
                     if (page == null || !coordinator.playPlaylist(listUrl, page, videoId)) {
-                        coordinator.playWithUpNext(browsedVideo(tree, videoId, chosen))
+                        coordinator.playNow(browsedVideo(tree, videoId, chosen))
                     }
                 }
             }

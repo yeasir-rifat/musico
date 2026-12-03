@@ -6,7 +6,6 @@ import io.github.yeasirrifat.musico.dynamicengine.yt.YtFeedPage
 import io.github.yeasirrifat.musico.dynamicengine.yt.playlistQueue
 import io.github.yeasirrifat.musico.dynamicengine.yt.queueContinuation
 import io.github.yeasirrifat.musico.dynamicengine.yt.startRadioQueue
-import io.github.yeasirrifat.musico.dynamicengine.yt.watchNext
 import io.github.yeasirrifat.musico.player.PlayableItem
 import io.github.yeasirrifat.musico.player.QueueSource
 import kmpcommon.log.Logger
@@ -20,8 +19,8 @@ import projectcommon.json.intOrNull
 import projectcommon.json.string
 
 /**
- * A queue growing through the engine's /next pages: a video's related videos (YouTube's "Up next"), its
- * radio, or a playlist page's list past what the page had loaded. Videos already queued are skipped; it ends when a page brings no
+ * A queue growing through the engine's `yt/queue` (/next) pages: a video's radio, or a playlist page's
+ * list past what the page had loaded. Videos already queued are skipped; it ends when a page brings no
  * continuation (a radio YouTube can't start ends after its related videos).
  */
 internal class NextQueueSource private constructor(
@@ -38,10 +37,6 @@ internal class NextQueueSource private constructor(
         data class Playlist(val url: String, val videoId: String, val index: Int) : Step
 
         data class Continue(val token: String) : Step
-
-        data class Related(val videoId: String) : Step
-
-        data class RelatedNext(val token: String) : Step
     }
 
     override var totalCount: Int? = totalCount
@@ -67,14 +62,6 @@ internal class NextQueueSource private constructor(
                         put("step", STEP_CONTINUE)
                         put("continuation", current.token)
                     }
-                    is Step.Related -> {
-                        put("step", STEP_RELATED)
-                        put("videoId", current.videoId)
-                    }
-                    is Step.RelatedNext -> {
-                        put("step", STEP_RELATED_NEXT)
-                        put("continuation", current.token)
-                    }
                 }
                 put("total", totalCount)
             }.toString()
@@ -90,8 +77,7 @@ internal class NextQueueSource private constructor(
             log?.log(Logger.Level.WARN, "queue page failed", e)
             throw e
         }
-        val related = current is Step.Related || current is Step.RelatedNext
-        step = page.continuation?.let { if (related) Step.RelatedNext(it) else Step.Continue(it) }
+        step = page.continuation?.let(Step::Continue)
         page.pageHeader?.itemCount?.let { totalCount = it }
         val items = page.sections.flatMap { it.items }
             .filter { it.kind == YtFeedItem.KIND_VIDEO && seen.add(it.id) }
@@ -103,20 +89,12 @@ internal class NextQueueSource private constructor(
         is Step.Radio -> engines.startRadioQueue(current.videoId, log)
         is Step.Playlist -> engines.playlistQueue(current.url, current.videoId, current.index, log)
         is Step.Continue -> engines.queueContinuation(current.token, log)
-        is Step.Related -> engines.watchNext(videoId = current.videoId, logger = log)
-        is Step.RelatedNext -> engines.watchNext(continuation = current.token, logger = log)
     }
 
     companion object {
         private const val STEP_RADIO = "radio"
         private const val STEP_PLAYLIST = "playlist"
         private const val STEP_CONTINUE = "next"
-        private const val STEP_RELATED = "related"
-        private const val STEP_RELATED_NEXT = "relatedNext"
-
-        /** [videoId]'s related videos, after the video itself (already queued). */
-        fun related(engines: DynamicEngineManager, videoId: String, log: Logger?): QueueSource =
-            NextQueueSource(engines, Step.Related(videoId), null, listOf(videoId), log)
 
         /** [videoId]'s radio, after the video itself (already queued). */
         fun radio(engines: DynamicEngineManager, videoId: String, log: Logger?): QueueSource =
@@ -143,8 +121,6 @@ internal class NextQueueSource private constructor(
                     STEP_RADIO -> Step.Radio(json.string("videoId"))
                     STEP_PLAYLIST -> Step.Playlist(json.string("url"), json.string("videoId"), json.int("index"))
                     STEP_CONTINUE -> Step.Continue(json.string("continuation"))
-                    STEP_RELATED -> Step.Related(json.string("videoId"))
-                    STEP_RELATED_NEXT -> Step.RelatedNext(json.string("continuation"))
                     else -> return null
                 }
                 step to json.intOrNull("total")

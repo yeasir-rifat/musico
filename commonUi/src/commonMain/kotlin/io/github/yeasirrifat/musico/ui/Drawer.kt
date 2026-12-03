@@ -5,6 +5,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
@@ -35,6 +35,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import dev.chrisbanes.haze.HazeState
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -52,17 +53,17 @@ import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
 /** The premium badge's red chip (mockup values; dark counterparts keep the same relationships). */
-private val BrandGreenInk: Color @Composable get() = if (DesignColors.isDark) RemixiaRose else Color(0xFFD01E45)
-private val BrandGreenBg: Color @Composable get() = if (DesignColors.isDark) Color(0xFF3A1520) else RemixiaBlush.copy(alpha = 0.55f)
-private val BrandGreenBorder: Color @Composable get() = if (DesignColors.isDark) Color(0xFF5C2233) else RemixiaBlush
+private val BrandGreenInk: Color @Composable get() = if (DesignColors.isDark) Color(0xFFFF6B6B) else Color(0xFFCC0000)
+private val BrandGreenBg: Color @Composable get() = if (DesignColors.isDark) Color(0xFF3A1414) else Color(0xFFFDECEC)
+private val BrandGreenBorder: Color @Composable get() = if (DesignColors.isDark) Color(0xFF5A1F1F) else Color(0xFFF5C6C6)
 
-/** The logo, clipped to its disc here: clipped layer by layer, the rim's antialiasing compounds into a hard step. */
+/** The logo, clipped to its rounded square here, once, so the edge's antialiasing doesn't compound. */
 @Composable
 internal fun AppLogo(size: Dp, modifier: Modifier = Modifier) {
     Image(
         painterResource(Res.drawable.musico_logo_square),
         contentDescription = null,
-        modifier = modifier.size(size).clip(CircleShape),
+        modifier = modifier.size(size).clip(RoundedCornerShape(percent = 25)),
     )
 }
 
@@ -118,15 +119,20 @@ fun AppDrawer(
     open: Boolean = false,
     /** The window inset the drawer's parent pads at its start: the sheet reaches under it, or a closed drawer leaves only the parent, not the window. */
     startInset: Dp = 0.dp,
+    /** The shell content to blur behind the sheet while it is open or moving; null keeps the flat translucent fill. */
+    haze: HazeState? = null,
 ) {
     val tone = DrawerBlack
     ModalDrawerSheet(
-        modifier = Modifier.offset(x = -startInset).width(DrawerSheetWidth + startInset),
-        drawerContainerColor = tone,
+        modifier = Modifier.offset(x = -startInset).width(DrawerSheetWidth + startInset)
+            // Real glass: the page behind the sheet, blurred and tinted. Dense enough (72%) that the labels stay crisp
+            // over a busy feed, light enough that its colours still read through.
+            .then(if (haze != null) Modifier.glassBackdrop(haze, tone, GlassTier.Panel, tint = 0.72f) else Modifier),
+        drawerContainerColor = if (haze != null) Color.Transparent else tone.copy(alpha = 0.88f),
         drawerShape = RoundedCornerShape(0.dp),
         windowInsets = WindowInsets(0),
     ) {
-        Column(Modifier.fillMaxHeight().glassEndEdge().padding(start = startInset)) {
+        Column(Modifier.fillMaxHeight().glassSheen(220.dp).glassEndEdge().padding(start = startInset)) {
             DrawerHeader(premium)
             HorizontalDivider(color = DrawerDivider)
             val listed = listedSections(showCatalogue, guest, showDonate)
@@ -247,7 +253,7 @@ private fun DrawerRow(
                     style = TextStyle(
                         fontSize = 15.sp,
                         fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                        color = if (active) (if (brandIcon) DesignColors.Accent else DrawerActiveText) else DrawerText,
+                        color = if (active) (if (brandIcon) RemixiaRed else DrawerActiveText) else DrawerText,
                     ),
                     maxLines = 1,
                     modifier = Modifier.weight(1f),

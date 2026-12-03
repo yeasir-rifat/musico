@@ -1,23 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Remixia logo (branding/remixia_logo.svg, 168-unit grid) at 60dp, inside the 66dp adaptive-icon safe zone. -->
+<!-- Remixia play triangle (branding/remixia_logo.svg, 24-unit grid at 4.5x), inside the 66dp adaptive-icon safe zone. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <group
-        android:translateX="24"
-        android:translateY="24"
-        android:scaleX="0.357143"
-        android:scaleY="0.357143">
-        <path
-            android:pathData="M84,0 A84,84 0 1,0 167.785,90 L155.75,90 A72,72 0 1,1 84,12 Z"
-            android:fillColor="#FDD5DD" />
-        <path
-            android:pathData="M84,24 A60,60 0 1,0 120,36 L120,52.25 A48,48 0 1,1 84,36 Z"
-            android:fillColor="#FA8499" />
-        <path
-            android:pathData="M96,0.862 A84,84 0 0,1 167.785,78 L155.75,78 A72,72 0 0,0 108,16.118 L108,84 A24,24 0 1,1 96,63.215 Z"
-            android:fillColor="#FF2D55" />
-    </group>
+    <path
+        android:pathData="M40.875,33 L40.875,75 L75,54 Z"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="5.25"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
 </vector>

@@ -1,11 +1,12 @@
 package io.github.yeasirrifat.musico.ui
 
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -17,7 +18,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -79,16 +79,11 @@ data class DesignPalette(
     val BadgeInk = Color(0xCC000000)
     val BadgeScrim = Color(0xB8000000)
     val WatchedTrack = Color(0x66FFFFFF)
-    val WatchedFill = RemixiaPink
+    val WatchedFill = Color(0xFFFF0000)
 }
 
-/** Remixia's brand colours, from the logo (branding/remixia_logo.svg): the note, the mid ring, the outer ring. */
-val RemixiaPink = Color(0xFFFF2D55)
-val RemixiaRose = Color(0xFFFA8499)
-val RemixiaBlush = Color(0xFFFDD5DD)
-
 /** The accent when the user has not picked one. */
-val DefaultAccent = RemixiaPink
+val DefaultAccent = Color(0xFFFF0000) // YouTube red
 
 val LightDesignColors = DesignPalette(
     isDark = false,
@@ -113,11 +108,11 @@ val LightDesignColors = DesignPalette(
     Divider = Color(0xFFEDEDED),
     DividerMini = Color(0xFFEDEDED),
     Surface = Color(0xFFFFFFFF),
-    SurfaceDim = Color(0xFFFAF7F8),
-    SurfaceElevated = Color(0xFFF6EFF1),
-    SettingsCard = Color(0xFFF8F2F4),
-    FieldPill = Color(0xFFF5EEF0),
-    BrandGreen = DefaultAccent, // legacy name: the brand colour
+    SurfaceDim = Color(0xFFF7F7F8),
+    SurfaceElevated = Color(0xFFF1F1F3),
+    SettingsCard = Color(0xFFF4F4F5),
+    FieldPill = Color(0xFFF1F1F3),
+    BrandGreen = DefaultAccent, // legacy name; no green anywhere — YouTube red
 )
 
 val DarkDesignColors = DesignPalette(
@@ -144,11 +139,11 @@ val DarkDesignColors = DesignPalette(
     OutlineSoft = Color(0xFF383838),
     Divider = Color(0xFF242424),
     DividerMini = Color(0xFF242424),
-    Surface = Color(0xFF0F0D0E),
-    SurfaceDim = Color(0xFF191517),
-    SurfaceElevated = Color(0xFF231E20),
-    SettingsCard = Color(0xFF1D181A),
-    FieldPill = Color(0xFF2A2427),
+    Surface = Color(0xFF0F0F0F),
+    SurfaceDim = Color(0xFF181818),
+    SurfaceElevated = Color(0xFF222222),
+    SettingsCard = Color(0xFF1C1C1C),
+    FieldPill = Color(0xFF272727),
     BrandGreen = DefaultAccent,
 )
 
@@ -177,7 +172,7 @@ fun isDarkTheme(theme: String, systemDark: Boolean): Boolean = when (theme) {
     else -> systemDark
 }
 
-/** The palette for [AppSettings.theme]. The accent is fixed (Remixia pink). */
+/** The palette for [AppSettings.theme]. The accent is fixed (YouTube red). */
 fun designPaletteFor(theme: String, systemDark: Boolean): DesignPalette {
     return when {
         theme == "amoled" -> AmoledDesignColors

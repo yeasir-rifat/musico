@@ -1,7 +1,5 @@
 package io.github.yeasirrifat.musico.telemetry
 
-import io.github.yeasirrifat.musico.logstore.LogStore
-import io.github.yeasirrifat.musico.remoteconfig.RemoteConfig
 import io.sentry.PropagationContext
 import io.sentry.Sentry
 import io.sentry.SentryAttributeType
@@ -20,6 +18,8 @@ import io.sentry.hints.Retryable
 import io.sentry.hints.SubmissionResult
 import io.sentry.protocol.SentryId
 import io.sentry.util.HintUtils
+import io.github.yeasirrifat.musico.logstore.LogStore
+import io.github.yeasirrifat.musico.remoteconfig.RemoteConfig
 import kmpcommon.log.Logger
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope

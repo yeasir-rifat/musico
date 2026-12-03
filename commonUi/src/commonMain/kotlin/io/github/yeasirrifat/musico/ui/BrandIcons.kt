@@ -1,31 +1,18 @@
 package io.github.yeasirrifat.musico.ui
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathBuilder
-import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.dp
 
 internal val BrandRed = Color(0xFFFF0000)
+internal val RemixiaRed = Color(0xFFE24B4A)
 private val BrandWhite = Color.White
-
-/** The Remixia mark (branding/remixia_logo.svg): outer ring, mid ring and the note, in the brand colours. */
-internal val RemixiaMark: ImageVector = ImageVector.Builder(
-    name = "Remixia",
-    defaultWidth = 24.dp,
-    defaultHeight = 24.dp,
-    viewportWidth = 168f,
-    viewportHeight = 168f,
-).apply {
-    addPath(addPathNodes("M84,0 A84,84 0 1,0 167.785,90 L155.75,90 A72,72 0 1,1 84,12 Z"), fill = SolidColor(RemixiaBlush))
-    addPath(addPathNodes("M84,24 A60,60 0 1,0 120,36 L120,52.25 A48,48 0 1,1 84,36 Z"), fill = SolidColor(RemixiaRose))
-    addPath(
-        addPathNodes("M96,0.862 A84,84 0 0,1 167.785,78 L155.75,78 A72,72 0 0,0 108,16.118 L108,84 A24,24 0 1,1 96,63.215 Z"),
-        fill = SolidColor(RemixiaPink),
-    )
-}.build()
 
 /** Sections whose icon carries its own colors: it is drawn untinted (`Color.Unspecified`). */
 internal val AppSection.hasBrandIcon: Boolean
@@ -37,6 +24,40 @@ private fun PathBuilder.circle(cx: Float, cy: Float, r: Float) {
     arcToRelative(r, r, 0f, true, false, -2 * r, 0f)
     close()
 }
+
+/** The Remixia app logo (red rounded square, white outlined play triangle), drawn untinted in the home bar. */
+internal val RemixiaBrandIcon: ImageVector = ImageVector.Builder(
+    name = "Remixia",
+    defaultWidth = 24.dp,
+    defaultHeight = 24.dp,
+    viewportWidth = 24f,
+    viewportHeight = 24f,
+).apply {
+    path(fill = SolidColor(Color(0xFFE24B4A))) {
+        moveTo(6f, 0f)
+        horizontalLineTo(18f)
+        arcTo(6f, 6f, 0f, false, true, 24f, 6f)
+        verticalLineTo(18f)
+        arcTo(6f, 6f, 0f, false, true, 18f, 24f)
+        horizontalLineTo(6f)
+        arcTo(6f, 6f, 0f, false, true, 0f, 18f)
+        verticalLineTo(6f)
+        arcTo(6f, 6f, 0f, false, true, 6f, 0f)
+        close()
+    }
+    path(
+        fill = null,
+        stroke = SolidColor(Color.White),
+        strokeLineWidth = 1.1667f,
+        strokeLineCap = StrokeCap.Round,
+        strokeLineJoin = StrokeJoin.Round,
+    ) {
+        moveTo(9.0833f, 7.3333f)
+        lineTo(9.0833f, 16.6667f)
+        lineTo(16.6667f, 12f)
+        close()
+    }
+}.build()
 
 /** The YouTube logo: red rounded play button with a white triangle. */
 internal val YoutubeBrandIcon: ImageVector = ImageVector.Builder(
@@ -66,6 +87,27 @@ internal val YoutubeBrandIcon: ImageVector = ImageVector.Builder(
         moveTo(9.6f, 15.6f)
         lineTo(15.8f, 12f)
         lineTo(9.6f, 8.4f)
+        close()
+    }
+}.build()
+
+/** The YouTube Music logo: red disc, white ring, white play triangle. */
+internal val YoutubeMusicBrandIcon: ImageVector = ImageVector.Builder(
+    name = "YouTubeMusic",
+    defaultWidth = 24.dp,
+    defaultHeight = 24.dp,
+    viewportWidth = 24f,
+    viewportHeight = 24f,
+).apply {
+    path(fill = SolidColor(BrandRed)) { circle(12f, 12f, 12f) }
+    path(fill = SolidColor(BrandWhite), pathFillType = PathFillType.EvenOdd) {
+        circle(12f, 12f, 7.1f)
+        circle(12f, 12f, 6.2f)
+    }
+    path(fill = SolidColor(BrandWhite)) {
+        moveTo(9.9f, 9.0f)
+        lineTo(15.3f, 12f)
+        lineTo(9.9f, 15.0f)
         close()
     }
 }.build()

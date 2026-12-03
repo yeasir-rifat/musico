@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import io.github.yeasirrifat.musico.ui.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -44,7 +45,6 @@ import io.github.yeasirrifat.musico.ui.App
 import io.github.yeasirrifat.musico.ui.AppGraph
 import io.github.yeasirrifat.musico.ui.AppHttpClients
 import io.github.yeasirrifat.musico.ui.CatalogueScreen
-import io.github.yeasirrifat.musico.ui.Text
 import io.github.yeasirrifat.musico.ui.ensureAppLanguage
 import io.github.yeasirrifat.musico.ui.playhistory.PlayHistoryStore
 import io.github.yeasirrifat.musico.ui.playhistory.playHistoryNativeDriver

@@ -56,6 +56,7 @@ kotlin {
                 implementation(compose.materialIconsExtended)
                 implementation(compose.ui)
                 implementation(compose.components.resources)
+                implementation(Libs.Haze.core) // backdrop blur: mini player + bottom bar
                 implementation(Libs.Kotlinx.coroutinesCore)
                 implementation(Libs.Kotlinx.atomicfu) // SynchronizedObject for GlobalShortcutActions
                 implementation(Libs.Kotlinx.dateTime)

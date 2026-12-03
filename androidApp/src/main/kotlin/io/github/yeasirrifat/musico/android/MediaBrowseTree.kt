@@ -11,6 +11,10 @@ import io.github.yeasirrifat.musico.dynamicengine.yt.extractAccountLibrary
 import io.github.yeasirrifat.musico.dynamicengine.yt.extractChannelDetail
 import io.github.yeasirrifat.musico.dynamicengine.yt.extractHomeFeed
 import io.github.yeasirrifat.musico.dynamicengine.yt.extractMusicBrowse
+import io.github.yeasirrifat.musico.dynamicengine.yt.extractMusicCharts
+import io.github.yeasirrifat.musico.dynamicengine.yt.extractMusicExplore
+import io.github.yeasirrifat.musico.dynamicengine.yt.extractMusicHome
+import io.github.yeasirrifat.musico.dynamicengine.yt.extractMusicNewReleases
 import io.github.yeasirrifat.musico.dynamicengine.yt.extractPlaylistDetail
 import io.github.yeasirrifat.musico.dynamicengine.yt.extractTrendingMusicFeed
 import io.github.yeasirrifat.musico.dynamicengine.yt.search
@@ -32,9 +36,14 @@ import io.github.yeasirrifat.musico.ui.resources.playlist_recent_play
 import io.github.yeasirrifat.musico.ui.resources.playlist_top_tracks
 import io.github.yeasirrifat.musico.ui.resources.section_discover
 import io.github.yeasirrifat.musico.ui.resources.section_library
+import io.github.yeasirrifat.musico.ui.resources.section_yt_music
 import io.github.yeasirrifat.musico.ui.resources.tab_account_library
 import io.github.yeasirrifat.musico.ui.resources.tab_home
 import io.github.yeasirrifat.musico.ui.resources.tab_music
+import io.github.yeasirrifat.musico.ui.resources.ytmusic_tab_charts
+import io.github.yeasirrifat.musico.ui.resources.ytmusic_tab_explore
+import io.github.yeasirrifat.musico.ui.resources.ytmusic_tab_home
+import io.github.yeasirrifat.musico.ui.resources.ytmusic_tab_new_releases
 import io.github.yeasirrifat.musico.ui.toLocalMedia
 import io.github.yeasirrifat.musico.ui.toYtMedia
 import io.github.yeasirrifat.musico.ui.youtubeThumbUrl
@@ -49,6 +58,7 @@ import org.jetbrains.compose.resources.getString
  *  - **Discover** → Trending / Home, the `yt/…` engine feeds (anonymous Home is a nudge page — the
  *    folder simply comes back empty, matching the phone app's empty state), plus the signed-in
  *    account library: History / Watch later / Liked / Subscriptions and the library shelves.
+ *  - **YT Music** → Home / Explore / New releases / Charts, the `ytmusic/…` engine feeds.
  *
  * Feed shelves flatten into ONE list per folder, each item tagged with its shelf title via the
  * group-title content style, so playable content sits one level down instead of two. Engine
@@ -99,6 +109,7 @@ class MediaBrowseTree(private val context: Context, private val graph: AppGraph)
             parentId == ROOT -> listOf(
                 browsable(TAB_LIBRARY, getString(Res.string.section_library)),
                 browsable(TAB_DISCOVER, getString(Res.string.section_discover)),
+                browsable(TAB_YTMUSIC, getString(Res.string.section_yt_music)),
             )
             parentId == TAB_LIBRARY -> listOf(
                 browsable(LIB_SONGS, getString(Res.string.library_tab_songs)),
@@ -118,12 +129,22 @@ class MediaBrowseTree(private val context: Context, private val graph: AppGraph)
                 browsable(YT_LIST_PREFIX + "/playlist?list=LL", getString(Res.string.account_liked_videos)),
                 browsable(YT_FEED_PREFIX + "/feed/subscriptions", getString(Res.string.account_subscriptions)),
             ) + feedChildren(graph.engines.extractAccountLibrary())
+            parentId == TAB_YTMUSIC -> listOf(
+                browsable(YTM_HOME, getString(Res.string.ytmusic_tab_home)),
+                browsable(YTM_EXPLORE, getString(Res.string.ytmusic_tab_explore)),
+                browsable(YTM_NEW, getString(Res.string.ytmusic_tab_new_releases)),
+                browsable(YTM_CHARTS, getString(Res.string.ytmusic_tab_charts)),
+            )
             parentId == LIB_PLAYLISTS -> localPlaylists()
             parentId == LIB_SONGS || parentId.startsWith(LOCAL_LIST_PREFIX) ->
                 localSongs(parentId).also { lastLocal = parentId to it }
                     .map { song -> song.toMediaItem(parentId) }
             parentId == DISC_TRENDING -> feedChildren(graph.engines.extractTrendingMusicFeed())
             parentId == DISC_HOME -> feedChildren(graph.engines.extractHomeFeed())
+            parentId == YTM_HOME -> feedChildren(graph.engines.extractMusicHome())
+            parentId == YTM_EXPLORE -> feedChildren(graph.engines.extractMusicExplore())
+            parentId == YTM_NEW -> feedChildren(graph.engines.extractMusicNewReleases())
+            parentId == YTM_CHARTS -> feedChildren(graph.engines.extractMusicCharts())
             parentId.startsWith(YT_LIST_PREFIX) -> {
                 val url = parentId.removePrefix(YT_LIST_PREFIX)
                 feedChildren(ytList(url).also { lastYtList = url to it }, listUrl = url)
@@ -342,11 +363,16 @@ class MediaBrowseTree(private val context: Context, private val graph: AppGraph)
 
         const val TAB_LIBRARY = "tab_library"
         const val TAB_DISCOVER = "tab_discover"
+        const val TAB_YTMUSIC = "tab_ytmusic"
         const val LIB_SONGS = "lib_songs"
         const val LIB_PLAYLISTS = "lib_playlists"
         const val DISC_TRENDING = "disc_trending"
         const val DISC_HOME = "disc_home"
         const val DISC_ACCOUNT = "disc_account"
+        const val YTM_HOME = "ytm_home"
+        const val YTM_EXPLORE = "ytm_explore"
+        const val YTM_NEW = "ytm_new"
+        const val YTM_CHARTS = "ytm_charts"
 
         /** Playable YouTube video: `yt:<videoId>`. */
         const val YT_SONG_PREFIX = "yt:"

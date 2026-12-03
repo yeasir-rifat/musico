@@ -101,8 +101,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
@@ -242,7 +242,7 @@ internal fun chromeTone(elevated: Boolean): Color {
     return animateColorAsState(target).value
 }
 
-/** The dynamic color the shell's chrome takes in sections that opt in; null = the plain theme tone. */
+/** The dynamic color the shell's chrome takes in sections that opt in (YouTube Music); null = the plain theme tone. */
 internal val LocalChromeAccent = compositionLocalOf<Color?> { null }
 
 /**
@@ -329,7 +329,7 @@ internal fun ElevatedBarColumn(
  * glides rather than snapping; [dragProgress] (−1..1 from the content swipe) leans it toward the
  * neighbour in the drag direction. The row scrolls when the tabs overflow. [label] renders one tab's
  * content (text or icon) given its active state; a null [selected] draws no underline. Sit it inside an [ElevatedBarColumn] + a
- * [HorizontalDivider] so it reads as one continuous surface with the app bar (see Library).
+ * [HorizontalDivider] so it reads as one continuous surface with the app bar (see Library / YT Music).
  */
 @Composable
 internal fun <T : Any> UnderlineTabRow(
@@ -470,7 +470,7 @@ internal fun DesignAppBar(
     onSearch: (() -> Unit)?,
     titleReserveWidthOf: List<String> = emptyList(),
     inlineContent: (@Composable () -> Unit)? = null,
-    /** A brand icon drawn untinted before the title (YouTube). */
+    /** A brand icon drawn untinted before the title (YouTube, YouTube Music). */
     titleIcon: ImageVector? = null,
 ) {
     AppBarRow {
@@ -499,22 +499,18 @@ internal fun DesignAppBar(
 internal data class BarBrand(val icon: ImageVector?, val name: String)
 
 /**
- * The bar of the top-level sections. The menu button stays put; the brand (icon and name) and the trailing
- * fades into the next section's, so changing section never blinks the whole bar.
+ * The bar of the top-level sections: the brand (icon and name) fades into the next section's, and the
+ * trailing search and [profile] buttons stay put, so changing section never blinks the whole bar.
  */
 @Composable
 internal fun SectionAppBar(
     brand: BarBrand,
-    onMenu: (() -> Unit)?,
     onSearch: (() -> Unit)?,
+    profile: @Composable () -> Unit,
     inlineContent: (@Composable () -> Unit)? = null,
 ) {
     AppBarRow {
-        if (onMenu != null) {
-            ActionIcon(Icons.Default.Menu, stringResource(Res.string.cd_menu), onClick = onMenu)
-        } else {
-            Spacer(Modifier.width(DesignSpacing.Space8))
-        }
+        Spacer(Modifier.width(DesignSpacing.Space8))
         AnimatedContent(
             targetState = brand,
             transitionSpec = { MusicoMotion.paneSwap() },
@@ -528,11 +524,11 @@ internal fun SectionAppBar(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (shown.icon != null) {
-                    Icon(shown.icon, null, Modifier.size(26.dp), tint = Color.Unspecified)
+                    Icon(shown.icon, null, Modifier.size(24.dp), tint = Color.Unspecified)
                 }
                 Text(
                     shown.name,
-                    style = TextStyle(fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.4).sp, color = DesignColors.InkStrong),
+                    style = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Bold, color = DesignColors.Ink),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.semantics { heading() },
@@ -544,9 +540,8 @@ internal fun SectionAppBar(
         } else {
             Box(Modifier.weight(1f))
         }
-        if (onSearch != null) {
-            ActionIcon(Icons.Default.Search, stringResource(Res.string.cd_search), onClick = onSearch)
-        }
+        if (onSearch != null) ActionIcon(Icons.Default.Search, stringResource(Res.string.cd_search), onClick = onSearch)
+        profile()
     }
 }
 
@@ -820,6 +815,8 @@ internal fun <T> SwipeTabSwitcher(
     onLeadingEdgeSwipe: (() -> Unit)? = null,
     // False holds the current entry: a drag switches nothing (the leading edge still opens the drawer).
     swipeEnabled: Boolean = true,
+    // False renders [selected] directly, with no slide of its own, for a caller that animates the change itself.
+    animate: Boolean = true,
     content: @Composable (T) -> Unit,
 ) {
     val layoutDirection = LocalLayoutDirection.current
@@ -911,6 +908,10 @@ internal fun <T> SwipeTabSwitcher(
                 }
             },
     ) {
+        if (!animate) {
+            Box(Modifier.graphicsLayer { translationX = peek.value }) { content(selected) }
+            return@Box
+        }
         AnimatedContent(
             targetState = selected,
             transitionSpec = {

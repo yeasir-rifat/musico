@@ -79,12 +79,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -425,104 +425,101 @@ fun LibraryScreen(graph: AppGraph, coordinator: PlaybackCoordinator) {
                 }
             }
             val tabsBody: @Composable BoxScope.() -> Unit = {
-                CompositionLocalProvider(LocalLibraryReveal provides reveal) {
-                    val openDrawer = LocalOpenNavDrawer.current
-                    SwipeTabSwitcher(
-                        tab,
-                        LibraryTab.entries,
-                        onSelect = selectTab,
-                        onDragProgress = { tabDrag = it },
-                        leadingEdgeReserve = NavDrawerEdgeReserve,
-                        onLeadingEdgeSwipe = openDrawer,
-                        swipeEnabled = !holdingTab,
-                    ) { current ->
-                        tabStateHolder.SaveableStateProvider(current.name) {
-                            when (current) {
-                                // Its songs are already shown in their folder: no "Show in folder".
-                                LibraryTab.Folders -> CompositionLocalProvider(
-                                    LocalLibraryReveal provides null,
-                                    LocalLibraryTabRowSlot provides tabRowSlot,
-                                ) {
-                                    FoldersTab(
-                                        store,
-                                        loaded,
-                                        coordinator,
-                                        graph.scanLibraryFolder,
-                                        graph.rescanLibrary,
-                                        scanController,
-                                        revealBucket,
-                                        onRevealHandled = { revealBucket = null },
-                                        downloadLocation = downloadLocation,
-                                        onToggleDownloadLocation = onToggleDownloadLocation,
-                                        settings = graph.settings,
-                                        openSelectionDialog = { songSelectionDialog = it },
-                                    )
-                                }
-                                LibraryTab.Playlists -> CompositionLocalProvider(LocalLibraryTabRowSlot provides tabRowSlot) {
-                                    PlaylistsTab(store, graph, loaded, coordinator, graph.playHistory) { songSelectionDialog = it }
-                                }
-                                LibraryTab.Songs -> if (loaded.songs.isEmpty()) {
-                                    EmptyState(stringResource(Res.string.library_no_songs), onReload = null)
-                                } else {
-                                    val songs = sortedSongs
-                                    SongList(
-                                        songs,
-                                        coordinator,
-                                        selection = songSelection,
-                                        header = {
-                                            SortBar(songSortOptions.map { it.label }, songsSort) {
-                                                LibraryChip(stringResource(Res.string.shuffle_all), selected = false, icon = Icons.Default.Shuffle) {
-                                                    coordinator.playLocal(songs, songs.indices.random(), shuffle = true)
+                    CompositionLocalProvider(LocalLibraryReveal provides reveal) {
+                        SwipeTabSwitcher(
+                            tab,
+                            LibraryTab.entries,
+                            onSelect = selectTab,
+                            onDragProgress = { tabDrag = it },
+                            swipeEnabled = !holdingTab,
+                        ) { current ->
+                            tabStateHolder.SaveableStateProvider(current.name) {
+                                when (current) {
+                                    // Its songs are already shown in their folder: no "Show in folder".
+                                    LibraryTab.Folders -> CompositionLocalProvider(
+                                        LocalLibraryReveal provides null,
+                                        LocalLibraryTabRowSlot provides tabRowSlot,
+                                    ) {
+                                        FoldersTab(
+                                            store,
+                                            loaded,
+                                            coordinator,
+                                            graph.scanLibraryFolder,
+                                            graph.rescanLibrary,
+                                            scanController,
+                                            revealBucket,
+                                            onRevealHandled = { revealBucket = null },
+                                            downloadLocation = downloadLocation,
+                                            onToggleDownloadLocation = onToggleDownloadLocation,
+                                            settings = graph.settings,
+                                            openSelectionDialog = { songSelectionDialog = it },
+                                        )
+                                    }
+                                    LibraryTab.Playlists -> CompositionLocalProvider(LocalLibraryTabRowSlot provides tabRowSlot) {
+                                        PlaylistsTab(store, graph, loaded, coordinator, graph.playHistory) { songSelectionDialog = it }
+                                    }
+                                    LibraryTab.Songs -> if (loaded.songs.isEmpty()) {
+                                        EmptyState(stringResource(Res.string.library_no_songs), onReload = null)
+                                    } else {
+                                        val songs = sortedSongs
+                                        SongList(
+                                            songs,
+                                            coordinator,
+                                            selection = songSelection,
+                                            header = {
+                                                SortBar(songSortOptions.map { it.label }, songsSort) {
+                                                    LibraryChip(stringResource(Res.string.shuffle_all), selected = false, icon = Icons.Default.Shuffle) {
+                                                        coordinator.playLocal(songs, songs.indices.random(), shuffle = true)
+                                                    }
                                                 }
-                                            }
-                                        },
-                                    )
-                                }
-                                LibraryTab.Artists -> if (loaded.songs.isEmpty()) {
-                                    EmptyState(stringResource(Res.string.library_no_artists), onReload = null)
-                                } else {
-                                    GroupedList(
-                                        loaded.songs,
-                                        Icons.Default.Person,
-                                        stringResource(Res.string.unknown_artist),
-                                        coordinator,
-                                        sortId = "artists",
-                                        settings = graph.settings,
-                                        reveal = revealGroup?.takeIf { it.kind == LibraryGroupKind.Artist },
-                                        onRevealHandled = { revealGroup = null },
-                                    ) { it.artist }
-                                }
-                                LibraryTab.Albums -> if (loaded.songs.isEmpty()) {
-                                    EmptyState(stringResource(Res.string.library_no_albums), onReload = null)
-                                } else {
-                                    GroupedList(
-                                        loaded.songs,
-                                        Icons.Default.Album,
-                                        stringResource(Res.string.unknown_album),
-                                        coordinator,
-                                        sortId = "albums",
-                                        settings = graph.settings,
-                                        reveal = revealGroup?.takeIf { it.kind == LibraryGroupKind.Album },
-                                        onRevealHandled = { revealGroup = null },
-                                    ) { it.album }
-                                }
-                                LibraryTab.Genres -> if (loaded.songs.isEmpty()) {
-                                    EmptyState(stringResource(Res.string.library_no_genres), onReload = null)
-                                } else {
-                                    GroupedList(
-                                        loaded.songs,
-                                        Icons.Default.Category,
-                                        stringResource(Res.string.unknown_genre),
-                                        coordinator,
-                                        sortId = "genres",
-                                        settings = graph.settings,
-                                    ) { it.genre }
+                                            },
+                                        )
+                                    }
+                                    LibraryTab.Artists -> if (loaded.songs.isEmpty()) {
+                                        EmptyState(stringResource(Res.string.library_no_artists), onReload = null)
+                                    } else {
+                                        GroupedList(
+                                            loaded.songs,
+                                            Icons.Default.Person,
+                                            stringResource(Res.string.unknown_artist),
+                                            coordinator,
+                                            sortId = "artists",
+                                            settings = graph.settings,
+                                            reveal = revealGroup?.takeIf { it.kind == LibraryGroupKind.Artist },
+                                            onRevealHandled = { revealGroup = null },
+                                        ) { it.artist }
+                                    }
+                                    LibraryTab.Albums -> if (loaded.songs.isEmpty()) {
+                                        EmptyState(stringResource(Res.string.library_no_albums), onReload = null)
+                                    } else {
+                                        GroupedList(
+                                            loaded.songs,
+                                            Icons.Default.Album,
+                                            stringResource(Res.string.unknown_album),
+                                            coordinator,
+                                            sortId = "albums",
+                                            settings = graph.settings,
+                                            reveal = revealGroup?.takeIf { it.kind == LibraryGroupKind.Album },
+                                            onRevealHandled = { revealGroup = null },
+                                        ) { it.album }
+                                    }
+                                    LibraryTab.Genres -> if (loaded.songs.isEmpty()) {
+                                        EmptyState(stringResource(Res.string.library_no_genres), onReload = null)
+                                    } else {
+                                        GroupedList(
+                                            loaded.songs,
+                                            Icons.Default.Category,
+                                            stringResource(Res.string.unknown_genre),
+                                            coordinator,
+                                            sortId = "genres",
+                                            settings = graph.settings,
+                                        ) { it.genre }
+                                    }
                                 }
                             }
                         }
                     }
-                }
-                ScanProgressLine(scanController, Modifier.align(Alignment.TopCenter).padding(top = LocalTopBarInset.current))
+                    ScanProgressLine(scanController, Modifier.align(Alignment.TopCenter).padding(top = LocalTopBarInset.current))
             }
             if (glassBars) {
                 Box(Modifier.fillMaxSize()) {

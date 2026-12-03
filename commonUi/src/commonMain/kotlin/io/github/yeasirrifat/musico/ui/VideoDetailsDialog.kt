@@ -37,6 +37,7 @@ import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.ThumbDown
 import androidx.compose.material.icons.outlined.ThumbUp
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -650,8 +651,7 @@ private fun LazyListScope.commentsSection(
             if (header != null) Composer(state, header)
         }
     }
-    val commentKeys = uniqueKeys("c", state.comments.comments) { it.id }
-    itemsIndexed(state.comments.comments, key = { index, _ -> commentKeys[index] }) { index, comment ->
+    itemsIndexed(state.comments.comments, key = { _, comment -> "c:" + comment.id }) { index, comment ->
         Column {
             CommentRow(state, comment, onOpenChannel, indent = false, modifier = state.comments.focus.item(index))
             if (state.replyingTo == comment.id) ReplyComposer(state, comment)

@@ -35,6 +35,7 @@ import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -61,6 +62,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.yeasirrifat.musico.download.StillProcessingException
 import io.github.yeasirrifat.musico.dynamicengine.yt.YtChip
@@ -408,53 +410,53 @@ fun FeedList(
             contentKey = { it.pageKind() },
             label = "feedPage",
         ) { page ->
-            when (val s = page) {
-                is Pager.State.Loading -> {
-                    // Arm the cards' entrance for the content this load brings.
-                    SideEffect { entrance.armed = true }
+        when (val s = page) {
+            is Pager.State.Loading -> {
+                // Arm the cards' entrance for the content this load brings.
+                SideEffect { entrance.armed = true }
+                Column(modifier.padding(top = LocalTopBarInset.current)) {
+                    topContent?.invoke()
+                    FeedSkeleton(Modifier.weight(1f))
+                }
+            }
+            is Pager.State.Failed -> Column(modifier.padding(top = LocalTopBarInset.current)) {
+                topContent?.invoke()
+                ErrorState(s.code) { pager.refresh() }
+            }
+            is Pager.State.Ready -> {
+                if (s.sections.all { it.items.isEmpty() }) {
                     Column(modifier.padding(top = LocalTopBarInset.current)) {
                         topContent?.invoke()
-                        FeedSkeleton(Modifier.weight(1f))
+                        FeedChips(s, pager, whiteChips = musicShelves)
+                        // The source's own explainer (anonymous Home's "Try searching to get
+                        // started") beats the surface's generic empty text.
+                        if (emptyAction != null) {
+                            EmptyState(
+                                s.emptyMessage ?: emptyMessage,
+                                title = s.emptyTitle,
+                                actionLabel = emptyAction.label,
+                                onSecondaryReload = { pager.refresh(s.selectedChipToken) },
+                                onReload = emptyAction.onClick,
+                            )
+                        } else {
+                            EmptyState(
+                                s.emptyMessage ?: emptyMessage,
+                                title = s.emptyTitle,
+                            ) { pager.refresh(s.selectedChipToken) }
+                        }
                     }
-                }
-                is Pager.State.Failed -> Column(modifier.padding(top = LocalTopBarInset.current)) {
-                    topContent?.invoke()
-                    ErrorState(s.code) { pager.refresh() }
-                }
-                is Pager.State.Ready -> {
-                    if (s.sections.all { it.items.isEmpty() }) {
-                        Column(modifier.padding(top = LocalTopBarInset.current)) {
-                            topContent?.invoke()
-                            FeedChips(s, pager, whiteChips = musicShelves)
-                            // The source's own explainer (anonymous Home's "Try searching to get
-                            // started") beats the surface's generic empty text.
-                            if (emptyAction != null) {
-                                EmptyState(
-                                    s.emptyMessage ?: emptyMessage,
-                                    title = s.emptyTitle,
-                                    actionLabel = emptyAction.label,
-                                    onSecondaryReload = { pager.refresh(s.selectedChipToken) },
-                                    onReload = emptyAction.onClick,
-                                )
-                            } else {
-                                EmptyState(
-                                    s.emptyMessage ?: emptyMessage,
-                                    title = s.emptyTitle,
-                                ) { pager.refresh(s.selectedChipToken) }
-                            }
-                        }
-                    } else {
-                        // The first cards of a fresh load rise in; a minute later nothing replays.
-                        LaunchedEffect(entrance) {
-                            delay(1500)
-                            entrance.armed = false
-                        }
-                        CompositionLocalProvider(LocalFeedEntrance provides entrance) {
-                            FeedSections(s, pager, coordinator, modifier, onOpen, onPlayItem, topContent, listState, onDeeplink, musicShelves)
-                        }
+                } else {
+                    // The first cards of a fresh load rise in; a minute later nothing replays.
+                    LaunchedEffect(entrance) {
+                        delay(1500)
+                        entrance.armed = false
+                    }
+                    CompositionLocalProvider(LocalFeedEntrance provides entrance) {
+                        FeedSections(s, pager, coordinator, modifier, onOpen, onPlayItem, topContent, listState, onDeeplink, musicShelves)
                     }
                 }
             }
+        }
         }
     }
 }
@@ -900,7 +902,11 @@ private fun itemClick(
     YtFeedItem.KIND_VIDEO -> ({
         when {
             onPlayItem != null -> onPlayItem(item)
-            else -> coordinator.playWithUpNext(item)
+            section.playMode == YtSection.PLAY_QUEUE -> {
+                val videos = section.items.filter { it.kind == YtFeedItem.KIND_VIDEO }
+                coordinator.playAll(videos, startIndex = videos.indexOfFirst { it.id == item.id }.coerceAtLeast(0))
+            }
+            else -> coordinator.playNow(item)
         }
     })
     YtFeedItem.KIND_PLAYLIST, YtFeedItem.KIND_CHANNEL, YtFeedItem.KIND_TAG -> onOpen?.let { { it(item) } }
@@ -926,7 +932,7 @@ private fun itemActions(item: YtFeedItem, coordinator: PlaybackCoordinator): Ite
         if (item.kind == YtFeedItem.KIND_VIDEO) {
             buildList {
                 add(stringResource(Res.string.menu_play_single) to { coordinator.playSingle(item) })
-                add(stringResource(Res.string.menu_start_radio) to { coordinator.startRadio(item) })
+                add(stringResource(Res.string.menu_start_radio) to { coordinator.playNow(item) })
                 add(stringResource(Res.string.queue_next) to { coordinator.playNext(item) })
                 add(stringResource(Res.string.queue_last) to { coordinator.playLater(item) })
                 if (ytPlaylists != null) {

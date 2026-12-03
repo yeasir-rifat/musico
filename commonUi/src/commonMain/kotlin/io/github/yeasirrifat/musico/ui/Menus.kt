@@ -26,7 +26,7 @@ internal fun AppDropdownMenu(
     DropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismissRequest,
-        modifier = modifier,
+        modifier = modifier.glassSheen(72.dp),
         shape = MenuShape,
         containerColor = DesignColors.SurfaceElevated.copy(alpha = glassOverlayOpacity(solid = 0.93f)),
         tonalElevation = 0.dp,

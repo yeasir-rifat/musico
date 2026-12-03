@@ -27,6 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.sentry.kotlin.multiplatform.Sentry
 import io.github.yeasirrifat.musico.download.DownloadChange
 import io.github.yeasirrifat.musico.download.DownloadFolderAccessException
 import io.github.yeasirrifat.musico.dynamicengine.CacheStore
@@ -117,7 +118,6 @@ import io.github.yeasirrifat.musico.ytmedia.cache.SqlDelightCacheStats
 import io.github.yeasirrifat.musico.ytmedia.cache.SqlDelightSegmentIndex
 import io.github.yeasirrifat.musico.ytmedia.cache.androidSegmentDatabaseDriver
 import io.github.yeasirrifat.musico.ytmedia.proxy.LocalMediaProxy
-import io.sentry.kotlin.multiplatform.Sentry
 import kmpcommon.WorkerThread
 import kmpcommon.log.Logger
 import kmpcommon.log.TeeLogger

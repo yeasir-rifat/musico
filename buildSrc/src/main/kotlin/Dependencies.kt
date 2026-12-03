@@ -29,6 +29,7 @@ object Versions {
     const val composeMultiplatform = "1.11.1"
     // Backdrop blur for the mini player and bottom bar. 1.7.x is the last stable line that targets Compose MP 1.9/1.10;
     // Haze 2.x needs Compose MP 1.12 + Kotlin 2.4.20+, so moving to it means bumping those two first.
+    const val haze = "1.7.2"
     const val navigationEvent = "1.0.1" // the androidx.navigationevent composeMultiplatform ships with
     const val okhttp = "5.4.0"
     const val okio = "3.17.0"
@@ -168,6 +169,10 @@ object Libs {
 
     object Zxing {
         const val core = "com.google.zxing:core:3.5.3"
+    }
+
+    object Haze {
+        const val core = "dev.chrisbanes.haze:haze:${Versions.haze}"
     }
 
     // java.time on API < 26, which kotlinx-datetime's TimeZone needs.

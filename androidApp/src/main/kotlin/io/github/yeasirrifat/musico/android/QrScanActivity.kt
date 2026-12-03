@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
+import io.github.yeasirrifat.musico.ui.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,7 +58,6 @@ import com.google.zxing.PlanarYUVLuminanceSource
 import com.google.zxing.ReaderException
 import com.google.zxing.common.GlobalHistogramBinarizer
 import com.google.zxing.common.HybridBinarizer
-import io.github.yeasirrifat.musico.ui.Text
 import io.github.yeasirrifat.musico.ui.resources.Res
 import io.github.yeasirrifat.musico.ui.resources.cd_close
 import io.github.yeasirrifat.musico.ui.resources.device_link_scan_hint

@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="branding/remixia_logo.svg" alt="Remixia logo" width="112" height="112">
+  <img src="assets/musico.png" alt="Musico logo" width="112" height="112">
 </p>
 
-<h1 align="center">Remixia</h1>
+<h1 align="center">Musico</h1>
 
 <p align="center">
   Music and videos from YouTube, plus your own library. One open-source app for Android and iOS.
@@ -23,7 +23,7 @@
 </p>
 
 > [!CAUTION]
-> **Only install Remixia from [yeasir-rifat.github.io/musico](https://yeasir-rifat.github.io/musico) or [GitHub Releases](https://github.com/yeasir-rifat/musico/releases).** Anyone can build a modified copy, and a fake app can steal your Google account when you sign in.
+> **Only install Musico from [yeasir-rifat.github.io/musico](https://yeasir-rifat.github.io/musico) or [GitHub Releases](https://github.com/yeasir-rifat/musico/releases).** Anyone can build a modified copy, and a fake app can steal your Google account when you sign in.
 >
 > The authors are not responsible for any misuse of the application.
 
@@ -89,7 +89,7 @@ The iOS app builds from `iosApp/iosApp.xcodeproj` in Xcode; its Kotlin framework
 
 ## License
 
-Remixia is open source under the [GNU General Public License v3.0](LICENSE), except the
+Musico is open source under the [GNU General Public License v3.0](LICENSE), except the
 foundation libraries below, which are Apache-2.0 so any project can reuse them:
 
 | Directory | License |

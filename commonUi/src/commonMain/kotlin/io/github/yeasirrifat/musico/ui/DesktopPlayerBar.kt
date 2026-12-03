@@ -71,8 +71,6 @@ private val BarSeekMaxWidth = 560.dp
 /** Below this the side controls drop out; Now Playing still has them. */
 private val BarSideMinWidth = 900.dp
 
-/** The sleep timer joins the side controls from this width. */
-private val BarSleepMinWidth = 1100.dp
 private val BarSmallIcon = 20.dp
 private val BarSmallHit = 36.dp
 private val BarPlaySize = 36.dp
@@ -81,7 +79,7 @@ private const val VOLUME_KEY_STEP = 0.05f
 
 /**
  * The desktop mini player: a full-width bar under the rail and the content, in the rail's tone. What is playing on the
- * left (opens Now Playing), transport and seek in the middle, equalizer · sleep timer · volume on the right.
+ * left (opens Now Playing), transport and seek in the middle, equalizer · volume on the right.
  *
  * [surface] is the shared video container: the art tile keeps it mounted so playback goes on, under the cover.
  */
@@ -97,15 +95,14 @@ internal fun DesktopPlayerBar(
     val item = queue.currentItem ?: return
     val expand by rememberUpdatedState(onExpand)
     Column(
-        // Glass: the chrome tone at 92% under a sheen, with a lit hairline along the top edge.
-        modifier.fillMaxWidth().background(background).glassTopEdge()
+        // Flat: the solid chrome tone.
+        modifier.fillMaxWidth().background(background)
             // A tap the controls leave unconsumed; not clickable(), which would merge the controls into one a11y node.
             .pointerInput(Unit) { detectTapGestures { expand() } },
     ) {
         HorizontalDivider(color = DesignColors.Divider)
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val side = maxWidth >= BarSideMinWidth
-            val sleep = maxWidth >= BarSleepMinWidth
             val infoWidth = maxOf(BarInfoMinWidth, maxWidth * BAR_INFO_SHARE)
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = DesignSpacing.Space16, vertical = DesignSpacing.Space8),
@@ -120,7 +117,7 @@ internal fun DesktopPlayerBar(
                     modifier = Modifier.width(infoWidth),
                 )
                 BarTransport(coordinator, Modifier.weight(1f))
-                if (side) BarSideControls(coordinator, sleep)
+                if (side) BarSideControls(coordinator)
             }
         }
     }
@@ -232,12 +229,11 @@ private fun BarPlayPause(coordinator: PlaybackCoordinator, status: PlaybackStatu
     }
 }
 
-/** equalizer · speed and pitch · [sleep timer] · volume. */
+/** equalizer · speed and pitch · volume. */
 @Composable
-private fun BarSideControls(coordinator: PlaybackCoordinator, sleep: Boolean) {
+private fun BarSideControls(coordinator: PlaybackCoordinator) {
     val player = coordinator.player
     val config by player.config.collectAsStateWithLifecycle()
-    val sleepMs by player.sleepTimerMs.collectAsStateWithLifecycle()
     var eqOpen by remember { mutableStateOf(false) }
     var speedOpen by remember { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -249,7 +245,6 @@ private fun BarSideControls(coordinator: PlaybackCoordinator, sleep: Boolean) {
             tint = if (config.speed != 1f || config.pitchFactor != 1f) DesignColors.Accent else DesignColors.InkMuted,
             onClick = { speedOpen = true },
         )
-        if (sleep) PlayerSleepTimerButton(coordinator, sleepMs)
         val volume = config.volume
         Icon(
             when {

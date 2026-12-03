@@ -30,6 +30,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import io.github.yeasirrifat.musico.ui.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -64,7 +65,6 @@ import io.github.yeasirrifat.musico.ui.ElevatedBarDialog
 import io.github.yeasirrifat.musico.ui.IncomingLinks
 import io.github.yeasirrifat.musico.ui.LinkAction
 import io.github.yeasirrifat.musico.ui.MusicoTheme
-import io.github.yeasirrifat.musico.ui.Text
 import io.github.yeasirrifat.musico.ui.designPaletteFor
 import io.github.yeasirrifat.musico.ui.rememberStartSection
 import io.github.yeasirrifat.musico.ui.resources.Res
